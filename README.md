@@ -2,9 +2,11 @@
 
 # 🍀 Клевер
 
-**Браузер для Windows от [dlsi](https://github.com/dlsi13), который можно настроить под себя**
+**Клевер для Windows · сборка Grib-31**
 
-**[⬇ Скачать для Windows x64](https://github.com/dlsi13/klever-browser/releases/latest/download/Klever.exe)**　·　**[Исходный код · ZIP](https://github.com/dlsi13/klever-browser/releases/latest/download/Klever-source.zip)**
+На основе [Клевера от dlsi](https://github.com/dlsi13/klever-browser). Для скачивания войдите в GitHub с доступом к этому репозиторию.
+
+**[⬇ Скачать для Windows x64](https://github.com/Grib-31/klever-browser/releases/latest/download/Klever.exe)**　·　**[Исходный код · ZIP](https://github.com/Grib-31/klever-browser/releases/latest/download/Klever-source.zip)**
 
 [Первый запуск](#download) · [Посмотреть темы](#gallery) · [Настроить браузер](docs/GUIDE.md) · [Собрать из исходников](docs/BUILD.md)
 
@@ -15,16 +17,16 @@
 <a id="download"></a>
 ## Скачать и запустить
 
-Выберите файл в таблице или откройте [страницу последнего выпуска](https://github.com/dlsi13/klever-browser/releases/latest).
+Выберите файл в таблице или откройте [страницу последнего выпуска](https://github.com/Grib-31/klever-browser/releases/latest).
 
 | Файл | Для кого |
 | --- | --- |
-| **[Klever.exe](https://github.com/dlsi13/klever-browser/releases/latest/download/Klever.exe)** | Хочу пользоваться браузером. Сохраните файл в удобную папку и откройте двойным щелчком. |
-| **[Klever-source.zip](https://github.com/dlsi13/klever-browser/releases/latest/download/Klever-source.zip)** | Хочу посмотреть код или изменить браузер. Распакуйте архив и откройте [инструкцию по сборке](docs/BUILD.md). |
+| **[Klever.exe](https://github.com/Grib-31/klever-browser/releases/latest/download/Klever.exe)** | Хочу пользоваться браузером. Сохраните файл в удобную папку и откройте двойным щелчком. |
+| **[Klever-source.zip](https://github.com/Grib-31/klever-browser/releases/latest/download/Klever-source.zip)** | Хочу посмотреть код или изменить браузер. Распакуйте архив и откройте [инструкцию по сборке](docs/BUILD.md). |
 
 Для запуска нужен компьютер с Windows 10 или 11 на процессоре x64. Устанавливать .NET отдельно не нужно. Если в Windows отсутствует [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section), Клевер предложит скачать установщик Microsoft. Установите компонент и снова откройте браузер.
 
-> Файл версии 1.0.0 не подписан цифровой подписью издателя. Windows может показать предупреждение. Скачивайте файлы со страницы релиза и сверяйте контрольные суммы с [SHA256SUMS.txt](https://github.com/dlsi13/klever-browser/releases/latest/download/SHA256SUMS.txt).
+> Файл версии 1.0.0 не подписан цифровой подписью издателя. Windows может показать предупреждение. Скачивайте файлы со страницы релиза и сверяйте контрольные суммы с [SHA256SUMS.txt](https://github.com/Grib-31/klever-browser/releases/latest/download/SHA256SUMS.txt).
 
 <details>
 <summary>Как проверить скачанный файл</summary>
