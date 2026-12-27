@@ -20,7 +20,7 @@ h1{font-family:var(--letter),sans-serif;font-weight:700;font-size:clamp(48px,4.6
 .tile i{width:var(--size);height:var(--size);border-radius:var(--round)}
 .tile svg{height:51%;width:51%}
 .tile:hover i{transform:translateY(-3px);border-color:#efffff;background:var(--card)}
-.tile span{font-size:13px;font-weight:600;text-shadow:0 1px 5px #020b19,0 1px 12px #020b19}
+.tile span{font-size:13px;font-weight:600;text-shadow:none}
 .plain .tile span{display:none}
 #clock{gap:12px}
 #clock time{font-weight:550;letter-spacing:-.04em}

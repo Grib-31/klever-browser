@@ -161,6 +161,8 @@ sealed partial class Browser
                 """);
             if(await Js("document.body.dataset.tileLayout==='icons' && p.tileLayout==='icons'")!="true")
                 throw new Exception("Classic quick-link layout");
+            if(await Js("getComputedStyle(document.querySelector('#shortcuts .tile span')).textShadow==='none'")!="true")
+                throw new Exception("Icon tile caption shadow");
             await Js("""
                 setTileOption("tileLayout","cards");
                 setTileOption("tileBoard","compact");
@@ -168,6 +170,8 @@ sealed partial class Browser
                 """);
             if(await Js("document.body.dataset.tileLayout==='cards' && document.body.dataset.tileBoard==='compact' && p.tileGap===16 && getComputedStyle(document.querySelector('#shortcuts')).columnGap==='16px'")!="true")
                 throw new Exception("Quick-link settings");
+            if(await Js("getComputedStyle(document.querySelector('#shortcuts .tile span')).textShadow==='none'")!="true")
+                throw new Exception("Card tile caption shadow");
             await Js("""
                 setTileOption("tileBoard","auto");
                 setTileOption("tileGap","10");
