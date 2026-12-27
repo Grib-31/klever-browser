@@ -25,6 +25,7 @@ function rememberIcon(url,data){
  if(panel==="bookmarks")entries();
 }
 function rememberCurrent(){
+ if(tab.private)return;
  const src=icons.get(tab.id)?.match(/base64,([A-Za-z0-9+/=]+)"/);
  if(src)rememberIcon(tab.url,src[1]);
 }
@@ -37,7 +38,7 @@ function siteGlyph(item){
  return '<b class="mono" style="--h:'+color+'">'+esc((name.replace(/^www\./,"")[0]||"?").toUpperCase())+'</b>';
 }
 function goPinned(item){
- const same=state.tabs.find(t=>t.url===item.url);
+ const same=state.tabs.find(t=>t.url===item.url&&t.private===tab.private);
  show("");
  if(same)send("select",same.id);
  else send("newUrl",item.url);
@@ -72,6 +73,7 @@ function pins(){
  refreshEdges();
 }
 function editPin(i){
+ if(tab.private&&i<0){toast("Добавьте сайт на панель из обычной вкладки");return}
  editingPin=i;
  if(panel==="pin")renderPin();else show("pin");
  const field=$("#pinUrl");
@@ -130,7 +132,10 @@ function allowedHere(){
 }
 function updateShield(){
  if(!shieldState)return;
- const b=$("#shield"),on=shieldState.enabled&&!shieldState.error&&!allowedHere();
+ const b=$("#shield");
+ b.disabled=!!tab.private;
+ if(tab.private){b.title="Фильтр рекламы недоступен в приватном профиле";b.innerHTML=icon("unguard");b.classList.remove("on");return}
+ const on=shieldState.enabled&&!shieldState.error&&!allowedHere();
  const label=shieldState.error?"Фильтр недоступен":on?"Блокировка рекламы включена":"Блокировка рекламы выключена";
  if(b.title!==label){
   b.title=label;b.innerHTML=icon(on?"guard":"unguard");
@@ -138,6 +143,7 @@ function updateShield(){
  }
 }
 function renderShield(){
+ if(tab.private){content.innerHTML='<p class="muted">Фильтр отключён в приватном профиле.</p>';return}
  const s=shieldState;if(!s)return;
  const domain=host(tab.url),exception=allowedHere(),on=s.enabled&&!exception&&!s.error;
  const sw=(action,label,checked,disabled=false)=>'<button class="row shieldToggle" data-shield="'+action+'" '+(s.installing||disabled?"disabled":"")+' role="switch" aria-checked="'+checked+'">'+label+'<i></i></button>';

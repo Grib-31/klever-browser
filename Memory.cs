@@ -32,7 +32,7 @@ sealed partial class Browser
       return Math.max(0,Math.round(scrollY));
     })()
     """;
-    bool Protected(Tab t) => exiting || t==selected || t.Keep || t.Busy || t.Audio || t.View==null ||
+    bool Protected(Tab t) => exiting || t.IsPrivate || t==selected || t.Keep || t.Busy || t.Audio || t.View==null ||
         downloads.Count!=0 || prefs.Number("sleep",5)<=0;
 
     async Task SleepTabs()

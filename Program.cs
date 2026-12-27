@@ -54,6 +54,8 @@ static class Program
 sealed class Tab(int id)
 {
     public readonly int Id = id;
+    public PrivateSession? PrivateSession { get; init; }
+    public bool IsPrivate => PrivateSession != null;
     public string Url = "", Title = "";
     public WebView2? View;
     public bool Busy, Suspending, Audio, Muted, Asleep, Back, Forward;

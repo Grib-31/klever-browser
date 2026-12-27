@@ -204,3 +204,11 @@ body[data-tile-layout=cards].eco .tile i{box-shadow:none}
  body[data-tile-layout=cards] #shortcuts{--card-size:calc(var(--size) * 1.55);max-height:min(31vh,185px)}
  body[data-tile-layout=cards] .tile{height:calc(min(var(--size),52px) + 10px)}
 }
+
+/* Private tabs share the same page design, with a 40% dark scrim. */
+#privateNote{display:none;position:absolute;top:calc(100% + 17px);left:0;right:0;color:#e5e9ef;font-size:12px;line-height:1.45}
+body.incognito #privateNote{display:block}
+body.incognito #shade:after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none}
+#tabs .privateTab{border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+#tabs .privateTab>svg{color:var(--accent)}
+body.incognito #status{color:var(--accent)}

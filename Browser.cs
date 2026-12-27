@@ -78,10 +78,11 @@ sealed partial class Browser : Form
         titleTimer.Tick += (_, _) => { titleTimer.Stop(); Sync(); };
         sleeper.Tick += async (_, _) => await SleepTabs();
         FormClosing += (_, e) => {
-            if (!test && (tabs.Any(t => t.Audio) || downloads.Count > 0) &&
-                MessageBox.Show(this, downloads.Count > 0 ? "Есть незавершённые загрузки. Прервать их и выйти?" : "Вкладка воспроизводит звук. Выйти из браузера?", "Клевер",
+            if (!test && (tabs.Any(t => t.Audio) || downloads.Count > 0 || privateDownloads.Count > 0) &&
+                MessageBox.Show(this, downloads.Count > 0 || privateDownloads.Count > 0 ? "Есть незавершённые загрузки. Прервать их и выйти?" : "Вкладка воспроизводит звук. Выйти из браузера?", "Клевер",
                     MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
             exiting = true;
+            if(privateSession is { } session) EndPrivateSession(session);
             sleeper.Stop();
             if (ready) Save();
         };
@@ -254,7 +255,7 @@ sealed partial class Browser : Form
                 break;
             case "welcome": ShowGreeting(true);break;
             case "painted": StartupLog("page painted");cover?.Ready();break;
-            case "shield":if(startupFilter.Task.IsCompleted)_ = ConfigureShield(arg.Clone());break;
+            case "shield":if(selected.IsPrivate) Notify("Фильтр рекламы недоступен в приватном профиле");else if(startupFilter.Task.IsCompleted)_ = ConfigureShield(arg.Clone());break;
             case "marked" when test:
                 if (arg.GetInt32() == selected.Id) tabRendered?.TrySetResult(selected.Id);
                 break;
@@ -305,15 +306,16 @@ sealed partial class Browser : Form
                 prefs.history.RemoveAll(v => v.url == arg.GetString());
                 Dirty(); Send(new { prefs.history }); break;
             case "transfer": HandleDownload(arg); break;
-            case "clearData": _ = ClearData(); break;
+            case "clearData": if(selected.IsPrivate) Notify("Закройте все приватные вкладки для завершения сеанса");else _ = ClearData(); break;
             case "pickDownloadFolder": BeginInvoke(PickDownloadFolder); break;
             case "pickWallpaper": BeginInvoke(PickWallpaper); break;
             case "resetWallpaper":
                 File.Delete(Wallpaper);
                 Send(new { wallpaper = false }); break;
             case "new": NewTab(); break;
+            case "newPrivate": NewTab(incognito:true); break;
             case "open": Navigate(selected, arg.GetString()!); break;
-            case "newUrl": if (Web(arg.GetString())) NewTab(arg.GetString()!); break;
+            case "newUrl": if (Web(arg.GetString())) NewTab(arg.GetString()!, incognito:selected.IsPrivate); break;
             case "select": if (Find(arg) is Tab t) SelectTab(t); break;
             case "keep":
                 selected.Keep = !selected.Keep;
@@ -334,6 +336,7 @@ sealed partial class Browser : Form
             case "forward": if (page?.CanGoForward == true) page.GoForward(); break;
             case "reload": if (selected.Busy) page?.Stop(); else page?.Reload(); break;
             case "archive":
+                if(selected.IsPrivate){Notify("История приватных загрузок не сохраняется");break;}
                 var owner = page ?? shell.CoreWebView2;
                 if (owner.IsDefaultDownloadDialogOpen) owner.CloseDefaultDownloadDialog();
                 else owner.OpenDefaultDownloadDialog();
@@ -389,8 +392,9 @@ sealed partial class Browser : Form
     void Save()
     {
         writer.Stop();
-        prefs.session = prefs.On("restore") ? tabs.Select(t => t.Url).ToList() : [];
-        prefs.active = tabs.IndexOf(selected);
+        var normalTabs = tabs.Where(t => !t.IsPrivate).ToList();
+        prefs.session = prefs.On("restore") ? normalTabs.Select(t => t.Url).ToList() : [];
+        prefs.active = Math.Max(0,normalTabs.IndexOf(selected));
         if (!full && WindowState != FormWindowState.Minimized)
         {
             prefs.maximized = WindowState == FormWindowState.Maximized;

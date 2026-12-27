@@ -141,6 +141,78 @@ sealed partial class Browser
             await Task.Delay(2180);
             await Wait(()=>cover==null);
             await startupFilter.Task;
+            // InPrivate isolation: use local synthetic pages rather than a real search service.
+            var beforePrivate = selected;
+            var previousClosed = closed.Reverse().ToArray();
+            bool restoreBefore = prefs.On("restore");
+            NewTab("https://perf.test/incognito-normal");
+            var normalPrivacy = selected;
+            await Wait(()=>!normalPrivacy.Busy && normalPrivacy.View?.CoreWebView2 != null);
+            var normalPage = normalPrivacy.View!.CoreWebView2;
+            if(await normalPage.ExecuteScriptAsync("document.cookie='kleverNormal=normal; path=/';localStorage.setItem('kleverNormal','normal');document.cookie.includes('kleverNormal=normal')")!="true")
+                throw new Exception("Normal test cookie");
+            await Js("show('menu');document.querySelector('[data-go=newPrivate]').click()");
+            await Wait(()=>selected.IsPrivate && !syncQueued);
+            var firstPrivate = selected;
+            if(await Js("document.body.classList.contains('incognito') && document.querySelector('.tab.selected span').textContent==='Новая вкладка инкогнито' && getComputedStyle(document.querySelector('#shade'),'::after').backgroundColor==='rgba(0, 0, 0, 0.4)' && urlOf('privacy test').startsWith(engines[p.engine])")!="true")
+                throw new Exception("Private tab shell or selected engine");
+            await Preview("incognito");
+            await Js("search.value='https://perf.test/incognito-a';document.querySelector('#searchForm').requestSubmit()");
+            await Wait(()=>!firstPrivate.Busy && firstPrivate.View?.CoreWebView2 != null);
+            var privatePage = firstPrivate.View!.CoreWebView2;
+            if(!privatePage.Profile.IsInPrivateModeEnabled || normalPage.Profile.IsInPrivateModeEnabled)
+                throw new Exception("Private controller flag");
+            if(await privatePage.ExecuteScriptAsync("!document.cookie.includes('kleverNormal=') && localStorage.getItem('kleverNormal')===null")!="true")
+                throw new Exception("Normal data leaked into incognito");
+            if(await privatePage.ExecuteScriptAsync("document.cookie='kleverPrivate=private; path=/';localStorage.setItem('kleverPrivate','private');document.cookie.includes('kleverPrivate=private')")!="true")
+                throw new Exception("Private test cookie");
+            var originalSavePath=testSavePath;
+            var privateFile=Path.Combine(profile,"private-download-check.txt");
+            int normalTransfers=prefs.transfers.Count;
+            try
+            {
+                testSavePath=_=>privateFile;
+                await privatePage.ExecuteScriptAsync("(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['private-check']));a.download='private-check.txt';a.click()})()");
+                await Wait(()=>File.Exists(privateFile)&&privateDownloads.Count==0);
+                if(File.ReadAllText(privateFile)!="private-check" || prefs.transfers.Count!=normalTransfers ||
+                    prefs.transfers.Any(d=>d.path==privateFile))throw new Exception("Private download entered ordinary history");
+            }
+            finally{testSavePath=originalSavePath;}
+            await Js("send('newUrl','https://perf.test/incognito-b')");
+            await Wait(()=>selected!=firstPrivate&&selected.IsPrivate);
+            var secondPrivate=selected;
+            await Wait(()=>!secondPrivate.Busy&&secondPrivate.View?.CoreWebView2!=null);
+            if(secondPrivate.PrivateSession!=firstPrivate.PrivateSession ||
+               await secondPrivate.View!.CoreWebView2.ExecuteScriptAsync("document.cookie.includes('kleverPrivate=private') && localStorage.getItem('kleverPrivate')==='private'")!="true")
+                throw new Exception("Incognito tabs did not share private session");
+            if(await normalPage.ExecuteScriptAsync("!document.cookie.includes('kleverPrivate=') && localStorage.getItem('kleverPrivate')===null")!="true")
+                throw new Exception("Incognito data leaked into normal profile");
+            await Js("p.restore=true;save()");
+            await Wait(()=>prefs.On("restore"));
+            Save();await pendingSave;
+            if(prefs.history.Any(v=>v.url is "https://perf.test/incognito-a" or "https://perf.test/incognito-b") ||
+                prefs.session.Any(url=>url is "https://perf.test/incognito-a" or "https://perf.test/incognito-b") ||
+                File.ReadAllText(file).Contains("https://perf.test/incognito-a") || File.ReadAllText(file).Contains("https://perf.test/incognito-b"))
+                throw new Exception("Private URL persisted");
+            int reopenCount=closed.Count;
+            CloseTab(secondPrivate);CloseTab(firstPrivate);
+            if(closed.Count!=reopenCount || privateSession!=null)throw new Exception("Private tabs were stored for reopening");
+            NewTab("https://perf.test/incognito-c",incognito:true);
+            var freshPrivate=selected;
+            await Wait(()=>!freshPrivate.Busy&&freshPrivate.View?.CoreWebView2!=null);
+            if(freshPrivate.PrivateSession==firstPrivate.PrivateSession ||
+                await freshPrivate.View!.CoreWebView2.ExecuteScriptAsync("!document.cookie.includes('kleverPrivate=') && localStorage.getItem('kleverPrivate')===null")!="true")
+                throw new Exception("Private data survived last tab close");
+            CloseTab(freshPrivate);
+            if(await normalPage.ExecuteScriptAsync("document.cookie.includes('kleverNormal=normal') && localStorage.getItem('kleverNormal')==='normal'")!="true")
+                throw new Exception("Normal data was altered");
+            CloseTab(normalPrivacy);SelectTab(beforePrivate);
+            closed.Clear();foreach(var previous in previousClosed)closed.Push(previous);
+            prefs.history.RemoveAll(v=>v.url.StartsWith("https://perf.test/incognito-",StringComparison.Ordinal));
+            Send(new{prefs.history});
+            await Js("p.restore="+(restoreBefore?"true":"false")+";save()");
+            await Wait(()=>prefs.On("restore")==restoreBefore);
+            log.Add("InPrivate tabs: UI, separate cookie/storage, no saved history/session, shared session and fresh restart OK");
             await VerifyShield(log);
             await Task.Delay(2400);
             Directory.CreateDirectory("preview");

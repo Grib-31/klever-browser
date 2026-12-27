@@ -247,7 +247,7 @@ function renderMenu(){
  const themeName=p.customColors?"Свои цвета":themes[p.theme][0];
  content.innerHTML='<button data-go="theme" class="themeHero" style="--thumb:url('+themes[p.theme][1]+'-sm.jpg)"><span><small>Оформление</small><strong>'+themeName+'</strong></span>'+icon("palette")+'</button>'+
  '<div class="jumps">'+jump("bookmarks","bookmark","Закладки")+jump("history","history","История")+jump("downloads","download","Загрузки")+'</div>'+
- '<div class="group">'+menu("new","plus","Новая вкладка","Ctrl+T")+(state.reopen?menu("restore","history","Вернуть вкладку","Ctrl+Shift+T"):"")+
+ '<div class="group">'+menu("new","plus","Новая вкладка","Ctrl+T")+menu("newPrivate","private","Новая вкладка инкогнито","Ctrl+Shift+N")+(state.reopen?menu("restore","history","Вернуть вкладку","Ctrl+Shift+T"):"")+
  (tab.url?'<div class="row menuitem">'+icon("search")+'Масштаб<div class="space"></div><button data-zoom="-1">−</button><button data-zoom="0" title="Сбросить">'+Math.round(state.zoom*100)+'%</button><button data-zoom="1">+</button></div>':"")+
  menu("full","full","На весь экран","F11")+'</div><div class="group">'+menu("game","game","Режим Game",p.game?"Включён":"Выключен")+
  menu("clockStyle","clock","Виджеты")+menu("settings","settings","Настройки","Ctrl+,")+'</div>';

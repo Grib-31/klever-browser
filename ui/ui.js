@@ -23,7 +23,8 @@ const paths={
  audio:"M3 9H7L12 4V20L7 15H3ZM16 9Q19 12 16 15M19 6Q25 12 19 18",
  mute:"M3 9H7L12 4V20L7 15H3ZM16 9L22 15M22 9L16 15",
  full:"M3 9V3H9M15 3H21V9M3 15V21H9M15 21H21V15",
- edit:"M4 16 16 4 20 8 8 20 3 21Z"
+ edit:"M4 16 16 4 20 8 8 20 3 21Z",
+ private:"M3 11 7 11 9 5 15 5 17 11 21 11M5 14Q8 12 11 15Q9 20 6 18Q4 17 5 14ZM13 15Q16 12 19 14Q20 17 18 18Q15 20 13 15ZM11 15H13"
 };
 const icon=k=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>';
 const logo='<svg><use href="#clover"/></svg>';
@@ -141,10 +142,10 @@ document.addEventListener("pointerdown",e=>{
 function activeButtons(){
  $$("nav [data-go],#tools [data-go]").forEach(b=>b.classList.toggle("active",b.dataset.go===(panel||(!tab.url?"home":""))));
  const star=$('[data-go="bookmark"]');
- star.disabled=!tab.url;
- const saved=p.bookmarks.some(x=>x.url===tab.url);
+ star.disabled=!tab.url||tab.private;
+ const saved=!tab.private&&p.bookmarks.some(x=>x.url===tab.url);
  star.classList.toggle("saved",saved);
- star.title=(saved?"Удалить из закладок":"Добавить в закладки")+" · Ctrl+D";
+ star.title=tab.private?"Закладки отключены в инкогнито":(saved?"Удалить из закладок":"Добавить в закладки")+" · Ctrl+D";
  updateShield();
 }
 function redraw(){
@@ -180,14 +181,15 @@ function redraw(){
   }
   const cached=b.snapshot;
   if(cached && cached.title===t.title && cached.url===t.url && cached.asleep===t.asleep && cached.parked===t.parked && cached.keep===t.keep &&
-     cached.muted===t.muted && cached.audio===t.audio && cached.busy===t.busy && b.favicon===icons.get(t.id))continue;
+     cached.muted===t.muted && cached.audio===t.audio && cached.busy===t.busy && cached.private===t.private && b.favicon===icons.get(t.id))continue;
   b.snapshot=t;b.favicon=icons.get(t.id);
-  const title=t.title||host(t.url)||"Новая вкладка";
+  const title=t.title||host(t.url)||(t.private?"Новая вкладка инкогнито":"Новая вкладка");
+  b.classList.toggle("privateTab",!!t.private);
   b.classList.toggle("dormant",t.parked||t.asleep);
-  const hint=title+(t.parked?" · Выгружена":t.asleep?" · Спит":t.keep?" · Оставлена в памяти":"")+"\nДвойной щелчок — закрыть";
+  const hint=title+(t.private?" · Инкогнито":"")+(t.parked?" · Выгружена":t.asleep?" · Спит":t.keep?" · Оставлена в памяти":"")+"\nДвойной щелчок — закрыть";
   b.setAttribute("aria-label",title);
   if(b.title!==hint)b.title=hint;
-  const glyph=t.busy?'<i class="spin">'+icon("refresh")+'</i>':t.url?(icons.get(t.id)||siteGlyph(t)):logo;
+  const glyph=t.private?icon("private"):t.busy?'<i class="spin">'+icon("refresh")+'</i>':t.url?(icons.get(t.id)||siteGlyph(t)):logo;
   const audio=t.audio||t.muted?'<button data-act="mute" title="Звук вкладки">'+icon(t.muted?"mute":"audio")+'</button>':"";
   const html=glyph+'<span>'+esc(title)+'</span>'+audio;
   if(b.markup!==html){b.innerHTML=html;b.markup=html}
@@ -203,9 +205,10 @@ function redraw(){
  }
  for(const id of icons.keys())if(!ids.has(id))icons.delete(id);
  if(document.activeElement!==address&&address.value!==tab.url)address.value=tab.url;
- const statusIcon=tab.url?(tab.url.startsWith("https:")?"lock":"globe"):"search";
+ const statusIcon=tab.private?"private":tab.url?(tab.url.startsWith("https:")?"lock":"globe"):"search";
  if($("#status").glyph!==statusIcon){$("#status").innerHTML=icon(statusIcon);$("#status").glyph=statusIcon}
- $("#status").title=tab.url?host(tab.url):"Поиск";
+ $("#status").title=tab.private?"Инкогнито · отдельный сеанс":tab.url?host(tab.url):"Поиск";
+ document.body.classList.toggle("incognito",!!tab.private);
  if(tab.url&&!(panel==="theme"&&section==="clock"&&p.widget==="focus"))clearTimeout(clockJob);
  document.body.classList.toggle("web",!!tab.url);
  document.body.classList.toggle("busy",tab.busy);
@@ -222,6 +225,7 @@ function redraw(){
 }
 $("#tabs").onwheel=e=>$("#tabs").scrollLeft+=e.deltaY;
 function bookmark(){
+ if(tab.private){toast("Закладки отключены в инкогнито");return}
  if(!tab.url)return;
  const i=p.bookmarks.findIndex(x=>x.url===tab.url);
  if(i<0)p.bookmarks.unshift({url:tab.url,title:tab.title||host(tab.url)});
@@ -317,7 +321,7 @@ function action(cmd){
  case "pickDownloadFolder":case "pickWallpaper":case "resetWallpaper":send(cmd);return;
  case "sidebar":p.sidebar=!p.sidebar;appearance();save();return;
  case "bookmark":bookmark();return;
- case "home":show("");if(tab.url)send("new");else search.focus();return;
+ case "home":show("");if(tab.url)send(tab.private?"newPrivate":"new");else search.focus();return;
  case "saveTile":{
   const title=$("#tileName").value.trim(),url=urlOf($("#tileUrl").value,true);
   if(!title||!url){toast("Проверьте название и адрес");return}
@@ -386,7 +390,7 @@ chrome.webview.addEventListener("message",({data:m})=>{
   }
  }
  if(m.favicon){
-  if(m.image)rememberIcon(m.source,m.image);
+  if(!state.tabs?.some(t=>t.id===m.favicon&&t.private)&&m.image)rememberIcon(m.source,m.image);
   if(m.image)icons.set(m.favicon,'<img width="16" height="16" alt="" src="data:image/png;base64,'+m.image+'">');
   else icons.delete(m.favicon);
   redraw();

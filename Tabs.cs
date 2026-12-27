@@ -23,20 +23,20 @@ sealed partial class Browser
         if (!syncQueued || exiting || IsDisposed) return;
         syncQueued = false;
         if (test) testSyncCount++;
-        var title = selected.Title.Length > 0 ? selected.Title + " — Клевер" : "Клевер";
+        var title = selected.IsPrivate ? "Клевер · Инкогнито" : selected.Title.Length > 0 ? selected.Title + " — Клевер" : "Клевер";
         if (Text != title) Text = title;
         Send(new {
             tabs = tabs.Select(t => new { id = t.Id, title = t.Title, url = t.Url, busy = t.Busy,
-                audio = t.Audio, muted = t.Muted, asleep = t.Asleep, parked = t.Parked, keep = t.Keep }),
+                audio = t.Audio, muted = t.Muted, asleep = t.Asleep, parked = t.Parked, keep = t.Keep, @private = t.IsPrivate }),
             id = selected.Id, back = selected.Back, forward = selected.Forward,
             zoom = selected.Zoom, reopen = closed.Count > 0, focusNew, measure = test && tabRendered != null
         });
         focusNew = false;
     }
 
-    void NewTab(string url = "", bool background = false)
+    void NewTab(string url = "", bool background = false, bool incognito = false)
     {
-        var t = new Tab(++next) { Url = url };
+        var t = new Tab(++next) { Url = url, PrivateSession = incognito ? privateSession ??= new PrivateSession() : null };
         tabs.Add(t);
         if (!background) SelectTab(t);
         else { Sync(); Dirty(); }
@@ -74,12 +74,16 @@ sealed partial class Browser
     {
         int i = tabs.IndexOf(t);
         if (i < 0) return;
-        if (t.Url != "")
+        var ending = t.PrivateSession is { } session && tabs.Count(x => x.PrivateSession == session) == 1 ? session : null;
+        if (ending != null && !test && HasPrivateDownloads(ending) && MessageBox.Show(this,
+            "Загрузка инкогнито не завершена. Закрыть приватный сеанс и прервать загрузку?", "Клевер", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        if (!t.IsPrivate && t.Url != "")
         {
             if (closed.Count >= 30) { var keep = closed.Take(29).Reverse().ToArray(); closed.Clear(); foreach (var url in keep) closed.Push(url); }
             closed.Push(t.Url);
         }
         tabs.RemoveAt(i);
+        if (ending != null) EndPrivateSession(ending);
         if (tabs.Count == 0) NewTab();
         else if (selected == t) SelectTab(tabs[Math.Min(i, tabs.Count - 1)]);
         t.View?.Dispose();
@@ -112,11 +116,21 @@ sealed partial class Browser
             // Draw the shell during filter setup, but keep sites behind the filter.
             await startupFilter.Task;
             if(exiting||view.IsDisposed)return;
-            await view.EnsureCoreWebView2Async(engine);
-            if (exiting || view.IsDisposed) return;
+            if(t.PrivateSession is { } session)
+            {
+                var isolated = await session.GetEnvironment();
+                if (exiting || view.IsDisposed || !tabs.Contains(t)) return;
+                var options = isolated.CreateCoreWebView2ControllerOptions();
+                options.IsInPrivateModeEnabled = true;
+                await view.EnsureCoreWebView2Async(isolated, options);
+            }
+            else await view.EnsureCoreWebView2Async(engine);
+            if (exiting || view.IsDisposed || !tabs.Contains(t)) return;
             var page = view.CoreWebView2;
+            if(t.IsPrivate && !page.Profile.IsInPrivateModeEnabled) throw new InvalidOperationException("Не удалось включить приватный режим");
             TrackTabState(t,page);
-            page.DownloadStarting += OnDownload;
+            if(t.IsPrivate) page.DownloadStarting += (_,e) => OnPrivateDownload(t,e);
+            else page.DownloadStarting += OnDownload;
             if (test) RegisterTestPage(page);
             page.Settings.IsWebMessageEnabled = page.Settings.AreHostObjectsAllowed = false;
             page.Settings.IsStatusBarEnabled = true;
@@ -125,7 +139,7 @@ sealed partial class Browser
             page.NewWindowRequested += (_, e) => {
                 e.Handled = true;
                 string destination = e.Uri;
-                if (e.IsUserInitiated && Web(destination)) BeginInvoke(() => NewTab(destination));
+                if (e.IsUserInitiated && Web(destination)) BeginInvoke(() => { if(tabs.Contains(t)) NewTab(destination, incognito:t.IsPrivate); });
                 else if (selected == t) Notify("Всплывающее окно заблокировано");
             };
             page.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;
@@ -156,7 +170,7 @@ sealed partial class Browser
                 if (e.IsSuccess && previousUrl == page.Source && t.ScrollY > 0)
                     _ = page.ExecuteScriptAsync("window.scrollTo(0," + t.ScrollY + ")");
                 Sync();
-                if (e.IsSuccess && previousUrl != t.Url && Web(t.Url) && prefs.On("remember", true))
+                if (!t.IsPrivate && e.IsSuccess && previousUrl != t.Url && Web(t.Url) && prefs.On("remember", true))
                 {
                     prefs.history.RemoveAll(v => v.url == t.Url);
                     prefs.history.Insert(0, new(t.Url, t.Title, DateTime.Now));
@@ -166,7 +180,7 @@ sealed partial class Browser
                 }
             };
             page.IsDocumentPlayingAudioChanged += (_, _) => { t.Audio = page.IsDocumentPlayingAudio; Sync(); };
-            page.FaviconChanged += async (_, _) => {
+            if(!t.IsPrivate) page.FaviconChanged += async (_, _) => {
                 string source = page.Source;
                 try
                 {
@@ -220,6 +234,7 @@ sealed partial class Browser
             var ctrl = Keys.Control;
             Action? work = key switch {
                 Keys.Control | Keys.T => () => NewTab(),
+                Keys.Control | Keys.Shift | Keys.N => () => NewTab(incognito:true),
                 Keys.Control | Keys.W or Keys.F4 | Keys.Control => () => CloseTab(selected),
                 Keys.Control | Keys.Shift | Keys.T => Reopen,
                 Keys.Control | Keys.Tab or Keys.Control | Keys.PageDown => () => Cycle(1),
@@ -233,7 +248,7 @@ sealed partial class Browser
                 Keys.Control | Keys.Shift | Keys.G => () => Ui("game"),
                 Keys.F11 => () => Fullscreen(!full),
                 Keys.Escape when full => () => Fullscreen(false),
-                Keys.Alt | Keys.Home => () => NewTab(),
+                Keys.Alt | Keys.Home => () => NewTab(incognito:selected.IsPrivate),
                 _ => null
             };
             if (e.Modifiers == ctrl && e.KeyCode is >= Keys.D1 and <= Keys.D9)
