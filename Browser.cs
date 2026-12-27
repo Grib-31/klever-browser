@@ -215,6 +215,7 @@ sealed partial class Browser : Form
                 StartFilterWhenReady();
             }
             Send(new { init = true, prefs.options, prefs.history, wallpaper = File.Exists(Wallpaper), maximized = cornerMode == 1 });
+            Send(new { downloadFolder = shell.CoreWebView2.Profile.DefaultDownloadFolderPath });
             PublishDownloads();
             ShieldState();
             SelectTab(selected ?? tabs[Math.Clamp(prefs.active, 0, tabs.Count - 1)]);
@@ -268,6 +269,7 @@ sealed partial class Browser : Form
                 Dirty(); Send(new { prefs.history }); break;
             case "transfer": HandleDownload(arg); break;
             case "clearData": _ = ClearData(); break;
+            case "pickDownloadFolder": BeginInvoke(PickDownloadFolder); break;
             case "pickWallpaper": BeginInvoke(PickWallpaper); break;
             case "resetWallpaper":
                 File.Delete(Wallpaper);

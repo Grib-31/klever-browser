@@ -5,6 +5,7 @@ namespace Klever;
 sealed partial class Browser
 {
     int testSyncCount;
+    Func<string,string?>? testSavePath;
     TaskCompletionSource<int>? tabRendered;
     void RegisterTestPage(CoreWebView2 page)
     {
@@ -433,9 +434,18 @@ sealed partial class Browser
             SelectTab(form);
             if(await form.View!.CoreWebView2.ExecuteScriptAsync("field.value==='draft'")!="true")throw new Exception("Form lost");
             log.Add("Protected form, keep, discard, restore and scroll OK");
+            var destination = Directory.CreateDirectory(Path.Combine(profile, "Мои загрузки")).FullName;
+            SetDownloadFolder(destination);
+            Ui("downloads");
+            await Task.Delay(300);
+            const string toggleAsk = "document.querySelector('[data-key=askDownload]').click()";
+            await Js(toggleAsk);
+            await Wait(()=>!prefs.On("askDownload",true));
+            Ui("downloads");
             await selected.View!.CoreWebView2.ExecuteScriptAsync("const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['Klever']));a.download='Klever.txt';a.click();");
             await Wait(()=>prefs.transfers.Any(t=>t.status=="done"));
             var sample=prefs.transfers.First(d=>d.status=="done");
+            if(Path.GetDirectoryName(sample.path)!=destination)throw new Exception("Wrong download folder");
             if (File.ReadAllText(sample.path)!="Klever") throw new Exception("Download mismatch");
             log.Add("Local download ok");
             NewTab();
@@ -451,17 +461,48 @@ sealed partial class Browser
             log.Add("Bookmark icon and pin from bookmark OK");
             Ui("history");
             await Preview("history");
+            if(await Js(@"(()=>{
+                const f=document.querySelector('#filter');
+                f.value='no-match-klever-23456';
+                f.dispatchEvent(new Event('input'));
+                if(document.querySelector('#entries [data-entry]'))return false;
+                f.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+                return !f.value && panel==='history' && !!document.querySelector('#entries [data-entry]');
+            })()")!="true")throw new Exception("Escape should reset history search");
             await Js("document.querySelector('#filter').value='example';document.querySelector('#filter').dispatchEvent(new Event('input'))");
             log.Add("History filter: " + await Js("document.querySelectorAll('[data-entry]').length"));
             await Js("document.querySelector('[data-forget]').click()");
             await Wait(()=>!prefs.history.Any(v=>v.url.Contains("example.com")));
             Ui("downloads");
             await Preview("downloads");
+            if(await Js("document.querySelector('#downloadFolder').textContent===downloadFolder && downloadFolder.endsWith('Мои загрузки')")!="true")
+                throw new Exception("Download folder label");
             log.Add("Transfer cards: " + await Js("document.querySelectorAll('.transfer').length"));
             await Js("document.querySelector('[data-file=remove]').click()");
             await Wait(()=>prefs.transfers.Count==0);
             if (!File.Exists(sample.path)) throw new Exception("Download removed with record");
             log.Add("Removal only affects the list");
+            await Js(toggleAsk);
+            await Wait(()=>prefs.On("askDownload"));
+            int prompts = 0;
+            string chosen = Path.Combine(profile, "Другой файл.txt");
+            testSavePath = _ => ++prompts == 1 ? null : chosen;
+            async Task RequestFile(string name)
+            {
+                NewTab("https://perf.test/" + name);
+                var target = selected;
+                await Wait(()=>target.View?.CoreWebView2 != null && !target.Busy);
+                await target.View!.CoreWebView2.ExecuteScriptAsync(
+                    "const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['SaveAs']));a.download='"+name+".txt';a.click();");
+            }
+            await RequestFile("cancel");
+            await Wait(()=>prompts==1);
+            await RequestFile("accept");
+            await Wait(()=>prefs.transfers.Any(t=>t.status=="done"));
+            if(prompts!=2 || prefs.transfers.Count!=1 || File.Exists(Path.Combine(destination,"cancel.txt")) ||
+               prefs.transfers[0].path!=chosen || File.ReadAllText(chosen)!="SaveAs")
+                throw new Exception("Save As mismatch");
+            log.Add("Save As cancel and custom path OK");
             log.Add("PASS");
         }
         catch (Exception ex) { log.Add(ex.ToString()); Environment.ExitCode = 1; }

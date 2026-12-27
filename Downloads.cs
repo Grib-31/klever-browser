@@ -28,13 +28,75 @@ sealed partial class Browser
         })
     });
 
-    void OnDownload(object? sender, CoreWebView2DownloadStartingEventArgs e)
+    void SetDownloadFolder(string path)
     {
+        var settings = shell.CoreWebView2.Profile;
+        settings.DefaultDownloadFolderPath = path;
+        Send(new { downloadFolder = settings.DefaultDownloadFolderPath });
+    }
+
+    void PickDownloadFolder()
+    {
+        try
+        {
+            using var dialog = new FolderBrowserDialog {
+                Description = "Куда сохранять загрузки?",
+                UseDescriptionForTitle = true,
+                InitialDirectory = shell.CoreWebView2.Profile.DefaultDownloadFolderPath
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            SetDownloadFolder(dialog.SelectedPath);
+            Notify("Папка загрузок изменена");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Не удалось изменить папку загрузок.\n" + ex.Message,
+                "Клевер", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    readonly SemaphoreSlim saveDialogs = new(1, 1);
+
+    string? ChooseDownloadPath(string suggested)
+    {
+        if (test) return testSavePath?.Invoke(suggested);
+        using var dialog = new SaveFileDialog {
+            Title = "Сохранить файл как",
+            InitialDirectory = shell.CoreWebView2.Profile.DefaultDownloadFolderPath,
+            FileName = Path.GetFileName(suggested),
+            Filter = "Все файлы (*.*)|*.*",
+            RestoreDirectory = true,
+            OverwritePrompt = true
+        };
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+    }
+
+    async void OnDownload(object? sender, CoreWebView2DownloadStartingEventArgs e)
+    {
+        e.Handled = true;
+        using var pending = prefs.On("askDownload", true) ? e.GetDeferral() : null;
+        if (pending != null)
+        {
+            // Return from WebView2's callback before showing a modal dialog.
+            await Task.Yield();
+            await saveDialogs.WaitAsync();
+            try
+            {
+                var path = exiting ? null : ChooseDownloadPath(e.ResultFilePath);
+                if (path == null) { e.Cancel = true; return; }
+                e.ResultFilePath = path;
+            }
+            catch (Exception)
+            {
+                e.Cancel = true;
+                Notify("Не удалось выбрать место сохранения");
+                return;
+            }
+            finally { saveDialogs.Release(); }
+        }
         var op = e.DownloadOperation;
         string id = Guid.NewGuid().ToString("N");
         string site = Uri.TryCreate(op.Uri, UriKind.Absolute, out var u) ? u.Host : "";
-        if (test) e.ResultFilePath = Path.Combine(profile, "sample-" + id + ".txt");
-        e.Handled = true;
         downloads.Add(id, op);
         prefs.transfers.Insert(0, new(id, e.ResultFilePath, site, DateTime.Now, 0, -1, "active"));
         op.BytesReceivedChanged += (_, _) => { if (!exiting && !downloadTimer.Enabled) downloadTimer.Start(); };

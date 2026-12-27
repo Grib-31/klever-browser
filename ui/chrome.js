@@ -97,6 +97,12 @@ function renderMenu(){
  menu("full","full","На весь экран","F11")+'</div><div class="group">'+menu("game","game","Режим Game",p.game?"Включён":"Выключен")+
  menu("clockStyle","clock","Виджеты")+menu("settings","settings","Настройки","Ctrl+,")+'</div>';
 }
+let downloadFolder="";
+function folderSetting(){
+ return '<div class="muted" id="downloadFolder" dir="auto">'+esc(downloadFolder)+'</div>'+
+  '<button class="secondary" data-go="pickDownloadFolder">Изменить папку загрузок</button>'+
+  toggle("askDownload","Всегда спрашивать, куда сохранять файлы");
+}
 function renderLibrary(){
  visibleRows=40;listFilter="all";
  const files=panel==="downloads";
@@ -105,7 +111,21 @@ function renderLibrary(){
  (files?'<div class="fileTabs">'+pick("filter","all","Все",true)+pick("filter","active","Активные",false)+pick("filter","done","Готовые",false)+'</div>':"")+
  '<div id="entries"></div><div class="listFoot">'+(files?'<button data-go="archive">Архив WebView2</button><button data-clean="files">Очистить список</button>':
  panel==="history"?'<button data-go="clearHistory" class="warn">Очистить историю Клевера</button>':"")+'</div>';
- $("#filter").oninput=()=>{visibleRows=40;entries()};entries();
+ if(files)content.insertAdjacentHTML("afterbegin",folderSetting());
+ const filter=$("#filter");
+ filter.oninput=()=>{visibleRows=40;entries()};
+ filter.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==="Escape"&&filter.value){
+   e.preventDefault();e.stopPropagation();
+   filter.value="";filter.oninput();
+  }
+  if(e.key==="Enter"&&!files&&filter.value.trim()&&!e.repeat){
+   e.preventDefault();
+   $("#entries [data-entry]")?.click();
+  }
+ };
+ entries();
 }
 const fileSize=n=>n<1024?n+" Б":n<1048576?(n/1024).toFixed(1)+" КБ":n<1073741824?(n/1048576).toFixed(1)+" МБ":(n/1073741824).toFixed(2)+" ГБ";
 const timeFmt=new Intl.DateTimeFormat("ru",{hour:"2-digit",minute:"2-digit"});

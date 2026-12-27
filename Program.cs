@@ -20,7 +20,8 @@ static class Program
     {
         ApplicationConfiguration.Initialize();
         bool test = args.Contains("--smoke") || args.Contains("--bench") || args.Contains("--startup-check") || args.Contains("--frames");
-        string instance = @"Local\Klever_Desktop" + (test ? "_test" : "");
+        bool dev = !test && args.Contains("--dev");
+        string instance = @"Local\Klever_Desktop" + (test ? "_test" : dev ? "_dev" : "");
         using var mutex = new Mutex(true, instance, out bool first);
         using var wake = new EventWaitHandle(false, EventResetMode.AutoReset, instance + "_show", out bool canWake);
         if (!first)
@@ -32,7 +33,7 @@ static class Program
         try
         {
             var profile = test ? Path.Combine(Path.GetTempPath(), "Klever-test-" + Guid.NewGuid())
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Klever", "Profile");
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), dev ? "KleverDev" : "Klever", "Profile");
             if(args.Contains("--startup-check") && Guid.TryParse(args.Last(),out var checkId))
                 profile=Path.Combine(Path.GetTempPath(),"Klever-launch-check-"+checkId);
             Directory.CreateDirectory(profile);
