@@ -166,6 +166,30 @@ sealed partial class Browser
             if(await Js("document.documentElement.style.getPropertyValue('--a')==='#677b8f' && document.documentElement.style.getPropertyValue('--b')==='#0b1f34' && p.a==='#abcdef' && p.b==='#123456'")!="true")
                 throw new Exception("Private custom gradient");
             await Js("[p.customColors,p.a,p.b]=window.privateOriginalColors;appearance()");
+            if(await Js("""
+                (()=>{
+                    const previous=p.outlines[designKey()];
+                    const svg=document.querySelector('h1 .privateLogo'),edges=[...svg.querySelectorAll('.privateEdge')];
+                    const strokes=()=>edges.map(e=>getComputedStyle(e));
+                    const check=(fn)=>edges.length===3&&strokes().every(fn);
+                    try {
+                        p.outlines[designKey()]={all:{...baseEdge(),type:'solid',palette:false,a:'#123456',width:2,alpha:70}};
+                        applyDesign();
+                        if(!check(s=>s.stroke==='rgb(18, 52, 86)'&&s.strokeWidth==='2px'&&s.strokeOpacity==='0.7'))return false;
+                        p.outlines[designKey()].all.type='gradient';applyDesign();
+                        if(!check(s=>s.stroke.includes('#privateOutline')))return false;
+                        p.outlines[designKey()].all.type='off';applyDesign();
+                        if(!check(s=>s.stroke==='none'))return false;
+                        p.outlines[designKey()].all={...baseEdge(),type:'flow',play:'always'};
+                        applyDesign();
+                        if(animateUI()&&!document.hidden&&!document.querySelector('#privateOutline animateTransform').motionKey)return false;
+                        return check(s=>s.stroke.includes('#privateOutline'))&&getComputedStyle(svg.querySelector('path[d="M41 68H59"]')).stroke.includes('#tint');
+                    } finally {
+                        if(previous===undefined)delete p.outlines[designKey()];else p.outlines[designKey()]=previous;
+                        applyDesign();
+                    }
+                })()
+                """)!="true") throw new Exception("Incognito logo contour settings");
             await Preview("incognito");
             await Js("search.value='https://perf.test/incognito-a';document.querySelector('#searchForm').requestSubmit()");
             await Wait(()=>!firstPrivate.Busy && firstPrivate.View?.CoreWebView2 != null);

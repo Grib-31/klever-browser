@@ -95,8 +95,47 @@ function applyDesign(){
   edgeConfigs[group]={type:c.type==="flow"&&!moving?"gradient":c.type,style:edgeStyle(c),
    live,motion:moving?{duration:c.seconds*1000,direction:c.direction,easing,iterations:Infinity}:null};
  }
+ applyPrivateLogoEdge();
  refreshEdges();
 }
+// SVG strokes use the same theme configuration as the other contours, without
+// a rectangular CSS mask around the hat. The bridge remains visible when off.
+function applyPrivateLogoEdge(){
+ const svg=$("h1 .privateLogo"),grad=$("#privateOutline"),motion=grad.querySelector("animateTransform");
+ const c=edgeFor("all"),one=c.palette?"var(--a)":c.a,two=c.palette?"var(--b)":c.b;
+ const flow=c.type==="flow"&&animateUI();
+ const play=c.play||"always",live=play==="always";
+ const moving=flow&&document.body.classList.contains("incognito")&&p.logo&&!document.hidden&&(live||svg.matches(":hover"));
+ svg.style.setProperty("--private-edge-paint",c.type==="off"?"none":c.type==="solid"?one:"url(#privateOutline)");
+ svg.style.setProperty("--private-edge-width",c.width+"px");
+ svg.style.setProperty("--private-edge-alpha",c.alpha/100);
+ const angle=c.angle-90;
+ grad.setAttribute("gradientTransform","rotate("+angle+" 50 50)");
+ const spread=moving?Math.min(.48,Math.max(.06,c.length/300)):.25;
+ const stops=[...grad.querySelectorAll("stop")];
+ [0,.5-spread,.5,.5+spread,1].forEach((offset,i)=>{
+  stops[i].setAttribute("offset",offset);
+  const color=i===0?one:i===4?two:"color-mix(in srgb,"+one+" "+((1-offset)*100)+"%,"+two+")";
+  stops[i].style.stopColor=moving&&i===2?"color-mix(in srgb,white "+c.intensity+"%,"+color+")":color;
+ });
+ const key=moving?[angle,c.seconds,c.direction,c.ease].join("/"):"";
+ if(motion.motionKey===key)return;
+ if(motion.motionKey)motion.endElement();
+ motion.motionKey=key;
+ if(!moving)return;
+ const reverse=c.direction==="reverse",alternate=c.direction==="alternate";
+ const angles=alternate?[angle,angle+360,angle]:reverse?[angle,angle-360]:[angle,angle+360];
+ motion.setAttribute("values",angles.map(a=>a+" 50 50").join(";"));
+ motion.setAttribute("dur",c.seconds*(alternate?2:1)+"s");
+ motion.setAttribute("keyTimes",alternate?"0;.5;1":"0;1");
+ motion.setAttribute("calcMode",c.ease==="ease-in-out"?"spline":"linear");
+ motion.setAttribute("keySplines",alternate?".4 .2 .6 .8;.4 .2 .6 .8":".4 .2 .6 .8");
+ motion.beginElement();
+}
+const privateLogo=$("h1 .privateLogo");
+privateLogo.addEventListener("pointerenter",applyPrivateLogoEdge);
+privateLogo.addEventListener("pointerleave",applyPrivateLogoEdge);
+document.addEventListener("visibilitychange",applyPrivateLogoEdge);
 // Move one gradient under a fixed outline mask. Its footprint stays visible at corners.
 function traceStroke(layer){
  const settings=layer.motion,spot=layer.firstElementChild;

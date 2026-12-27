@@ -1,4 +1,9 @@
 /* Contrast on the dark shell stays independent of the chosen decorative gradient. */
+.privateLogo .privateEdge{
+ stroke:var(--private-edge-paint,none);
+ stroke-width:var(--private-edge-width,1px);
+ stroke-opacity:var(--private-edge-alpha,.9);
+}
 #rail .brand,#rail .brand:is(:hover,:focus,:focus-visible,:active),#rail .brand svg{
  background:none;border:0;outline:0;box-shadow:none;filter:none;stroke:none
 }
