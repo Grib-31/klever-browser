@@ -158,3 +158,29 @@ body:not(.game) #searchForm:focus-within{background:linear-gradient(115deg,#182e
  footer,.game footer{bottom:5px}
 }
 
+
+/* Quick-link cards: the original icon layout remains available. */
+#shortcuts{column-gap:var(--tile-gap,10px);row-gap:var(--tile-gap,10px)}
+body[data-tile-board] #shortcuts{margin-inline:auto}
+body[data-tile-board=auto] #shortcuts{max-width:100%}
+body[data-tile-board=compact] #shortcuts{max-width:440px}
+body[data-tile-board=wide] #shortcuts{max-width:100%}
+@media(min-width:1100px){
+ body[data-tile-board=wide]:not(:has(aside:not([hidden]))) #shortcuts{position:relative;left:50%;transform:translateX(-50%);width:min(850px,88vw);max-width:none;margin-inline:0}
+}
+body[data-tile-layout=cards] #shortcuts{--card-size:calc(var(--size) * 1.8);max-height:min(34vh,260px);overflow-y:auto;padding:5px 3px 8px;scrollbar-width:thin}
+body[data-tile-layout=cards] .tile{position:relative;width:min(var(--card-size),100%);height:calc(var(--size) + 10px);gap:0;justify-content:center}
+body[data-tile-layout=cards] .tile i{width:100%;height:100%;font-size:23px}
+body[data-tile-layout=cards] .tile i>svg,body[data-tile-layout=cards] .tile i>img{width:29px;height:29px}
+body[data-tile-layout=cards]:not(.plain) .tile i>svg,body[data-tile-layout=cards]:not(.plain) .tile i>img,body[data-tile-layout=cards]:not(.plain) .tile i>.mono{transform:translateY(-8px)}
+body[data-tile-layout=cards] .tile span{position:absolute;inset:auto 8px 7px;font-size:12px;line-height:1.2;font-weight:650;pointer-events:none}
+body[data-tile-layout=cards][data-tile-tint=site] .tile:not(.addTile) i{background:linear-gradient(145deg,hsl(var(--site-hue) 58% 34% / .91),hsl(var(--site-hue) 36% 16% / .94))}
+body[data-tile-layout=cards] .tile.addTile i{border-style:dashed;background:var(--card);box-shadow:none}
+body[data-tile-layout=cards] .tile:hover i,body[data-tile-layout=cards] .tile:focus-visible i{transform:none;border-color:var(--accent)}
+body[data-tile-layout=cards] .tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--tile-radius)}
+body[data-tile-layout=cards] .tile:hover svg{animation:none}
+body[data-tile-layout=cards].eco .tile i{box-shadow:none}
+@media(max-height:650px),(max-width:930px){
+ body[data-tile-layout=cards] #shortcuts{--card-size:calc(var(--size) * 1.55);max-height:min(31vh,185px)}
+ body[data-tile-layout=cards] .tile{height:calc(min(var(--size),52px) + 10px)}
+}

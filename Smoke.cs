@@ -144,6 +144,38 @@ sealed partial class Browser
             await VerifyShield(log);
             await Task.Delay(2400);
             Directory.CreateDirectory("preview");
+            // Quick-link appearance must support both new and pre-v7 profiles.
+            if(await Js("loadStyle({version:6,labels:false}).tileLayout==='icons' && loadStyle(null).tileLayout==='cards'")!="true")
+                throw new Exception("Tile layout migration");
+            if(await Js("document.body.dataset.tileLayout==='cards' && document.querySelectorAll('#shortcuts .tile').length===p.tiles.length+1")!="true")
+                throw new Exception("Quick-link cards missing");
+            await Js("""
+                show("theme");section="tiles";renderStyle();
+                function setTileOption(key,value){
+                 const field=document.querySelector('[data-key='+key+']');
+                 field.value=value;
+                 field.dispatchEvent(new Event('input',{bubbles:true}));
+                 field.dispatchEvent(new Event('change',{bubbles:true}));
+                }
+                setTileOption("tileLayout","icons");
+                """);
+            if(await Js("document.body.dataset.tileLayout==='icons' && p.tileLayout==='icons'")!="true")
+                throw new Exception("Classic quick-link layout");
+            await Js("""
+                setTileOption("tileLayout","cards");
+                setTileOption("tileTint","theme");
+                setTileOption("tileBoard","compact");
+                setTileOption("tileGap","16");
+                """);
+            if(await Js("document.body.dataset.tileLayout==='cards' && document.body.dataset.tileTint==='theme' && document.body.dataset.tileBoard==='compact' && p.tileGap===16 && getComputedStyle(document.querySelector('#shortcuts')).columnGap==='16px'")!="true")
+                throw new Exception("Quick-link settings");
+            await Js("""
+                setTileOption("tileTint","site");
+                setTileOption("tileBoard","auto");
+                setTileOption("tileGap","10");
+                show("");
+                """);
+            log.Add("Quick-link appearance and legacy migration OK");
             await Preview("normal");
             await Js("show('settings');document.querySelector('[data-go=about]').click()");
             for(int i=0;i<50&&await Js("document.querySelectorAll('.notice pre').length")!="5";i++)await Task.Delay(100);

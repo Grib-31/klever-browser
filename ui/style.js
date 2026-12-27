@@ -19,9 +19,15 @@ function loadStyle(options){
   delete data.gradient;
  }
  if((options?.version||0)<3 && data.font==="system")data.font="manrope";
- if((options?.version||0)<4)data.labels=false;
+ if(options&&(options.version||0)<4)data.labels=false;
+ // Existing profiles keep their original layout; new profiles start with cards.
+ if(options&&!options.tileLayout)data.tileLayout="icons";
+ if(!["cards","icons"].includes(data.tileLayout))data.tileLayout=defaults.tileLayout;
+ if(!["site","theme"].includes(data.tileTint))data.tileTint=defaults.tileTint;
+ if(!["auto","compact","wide"].includes(data.tileBoard))data.tileBoard=defaults.tileBoard;
+ data.tileGap=Number.isFinite(data.tileGap)?Math.max(4,Math.min(20,data.tileGap)):defaults.tileGap;
  delete data.tabNames;
- data.version=6;
+ data.version=7;
  if(!options?.tileForm)data.tileForm=({circle:"pill",square:"square"})[data.shape]||(data.game?"cut":"soft");
  const paired=themes.findIndex(t=>t[1]===data.scene);
  if(data.linkPalette&&paired>=0&&!data.customColors){data.theme=paired;data.scene="auto"}
@@ -62,6 +68,10 @@ function appearance(){
  }
  for(const [k,v] of Object.entries({compact:p.compact,norail:!p.sidebar,gradient:scene==="gradient",still:!p.motion||p.eco,game:p.game,eco:p.eco,plain:!p.labels}))
   body.classList.toggle(k,v);
+ body.dataset.tileLayout=p.tileLayout;
+ body.dataset.tileTint=p.tileTint;
+ body.dataset.tileBoard=p.tileBoard;
+ style.setProperty("--tile-gap",p.tileGap+"px");
  body.dataset.align=p.align;
  body.dataset.shape=p.shape;
  body.dataset.font=p.font;
@@ -98,7 +108,7 @@ function catalog(asThemes){
 }
 function renderStyle(){
  let html='<div class="switcher">'+pick("mode","normal",logo+"Обычный",!p.game)+pick("mode","game",icon("game")+"Game",p.game)+'</div>'+
- '<div class="sections">'+[["themes","Темы"],["walls","Обои"],["edges","Контур"],["clock","Виджеты"],["details","Детали"]].map(([key,title])=>pick("section",key,title,section===key)).join("")+'</div>';
+ '<div class="sections">'+[["themes","Темы"],["walls","Обои"],["edges","Контур"],["clock","Виджеты"],["tiles","Плитки"],["details","Детали"]].map(([key,title])=>pick("section",key,title,section===key)).join("")+'</div>';
  if(section==="themes"){
   html+=catalog(true)+'<div class="row colors">Свой градиент<input aria-label="Начало градиента" type="color" data-key="a" value="'+p.a+'"><input aria-label="Конец градиента" type="color" data-key="b" value="'+p.b+'"></div>'+
    (p.game?slider("glow","Свечение",0,100):"");
@@ -110,12 +120,19 @@ function renderStyle(){
   html+=outlinePanel();
  }else if(section==="clock"){
   html+=clockPanel();
+ }else if(section==="tiles"){
+  html+='<h3>Плитки быстрых ссылок</h3>'+select("tileLayout","Вид плиток",{cards:"Карточки",icons:"Значки"})+
+   select("tileTint","Цвет карточек",{site:"Цвет сайта",theme:"Цвет темы"})+
+   select("tileBoard","Ширина блока",{compact:"Узкая",auto:"По окну",wide:"Широкая"})+
+   slider("tileSize","Размер плиток",42,70)+slider("tileGap","Расстояние",4,20)+
+   toggle("links","Показывать плитки")+toggle("labels","Подписи плиток")+
+   '<p class="muted">Карточки подстраиваются под окно. Перетащите ссылку для сортировки; правый клик открывает её параметры.</p>';
  }else{
   html+=shapePanel()+toggle("welcome","Приветствие при запуске")+'<button class="secondary" data-style="welcome">Посмотреть приветствие</button>'+
-   slider("opacity","Плотность фона",35,95)+slider("tileSize","Размер плиток",42,70)+
+   slider("opacity","Плотность фона",35,95)+
    select("font","Шрифт названия",{manrope:"Manrope",system:"Системный",tech:"Bahnschrift",classic:"Georgia"})+
    select("align","Блок поиска",{up:"Выше",center:"По центру",down:"Ниже"})+
-   toggle("logo","Логотип и название")+toggle("links","Быстрые ссылки")+toggle("labels","Подписи плиток")+
+   toggle("logo","Логотип и название")+
    menu("clockStyle","history","Настроить виджеты")+toggle("compact","Компактные панели")+
    toggle("sidebar","Боковая панель")+toggle("motion","Анимации")+toggle("eco","Лёгкий интерфейс")+
    '<button class="secondary" data-style="reset">Сбросить оформление</button>';
@@ -147,7 +164,7 @@ function styleClick(d){
   p.outlines={};p.tabForm=p.buttonForm="cut";p.welcome=true;
   delete p.dayTabs;delete p.dayButtons;
   for(const key of ["linkPalette","tileForm","widget","clockSkin","clockAnim","focusMinutes","zone"])p[key]=defaults[key];
-  for(const key of ["theme","a","b","customColors","scene","game","dim","clock","links","sidebar","compact","motion","tileSize","labels","logo","opacity","glow","align","shape","font","hour12","eco"])p[key]=defaults[key];
+  for(const key of ["theme","a","b","customColors","scene","game","dim","clock","links","sidebar","compact","motion","tileSize","tileLayout","tileTint","tileBoard","tileGap","labels","logo","opacity","glow","align","shape","font","hour12","eco"])p[key]=defaults[key];
   for(const key of ["clockType","clockSize","clockAlpha","clockDate","seconds"])p[key]=defaults[key];
   section="themes";content.scrollTop=0;
  }else return false;
