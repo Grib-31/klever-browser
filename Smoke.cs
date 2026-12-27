@@ -156,6 +156,8 @@ sealed partial class Browser
             var firstPrivate = selected;
             if(await Js("document.body.classList.contains('incognito') && document.querySelector('.tab.selected span').textContent==='Новая вкладка инкогнито' && getComputedStyle(document.querySelector('#shade'),'::after').backgroundColor==='rgba(0, 0, 0, 0.4)' && urlOf('privacy test').startsWith(engines[p.engine])")!="true")
                 throw new Exception("Private tab shell or selected engine");
+            if(await Js("getComputedStyle(document.querySelector('h1 .privateLogo')).display!=='none' && getComputedStyle(document.querySelector('h1 .normalLogo')).display==='none' && document.querySelectorAll('h1 .privateLogo use[href=\\\"#privateLens\\\"]').length===2 && document.querySelector('h1 span').textContent==='Клевер'")!="true")
+                throw new Exception("Private spy logo");
             if(await Js("JSON.stringify(['--a','--b'].map(k=>document.documentElement.style.getPropertyValue(k)))===JSON.stringify(window.normalPalette.map(c=>'#'+[1,3,5].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*0.6).toString(16).padStart(2,'0')).join('')))")!="true")
                 throw new Exception("Private palette is not 40% darker");
             await Js("window.privateOriginalColors=[p.customColors,p.a,p.b];p.customColors=true;p.a='#abcdef';p.b='#123456';appearance()");
@@ -213,6 +215,8 @@ sealed partial class Browser
             await Wait(()=>!syncQueued);
             if(await Js("!document.body.classList.contains('incognito') && JSON.stringify(['--a','--b'].map(k=>document.documentElement.style.getPropertyValue(k)))===JSON.stringify(window.normalPalette)")!="true")
                 throw new Exception("Ordinary palette did not restore");
+            if(await Js("getComputedStyle(document.querySelector('h1 .privateLogo')).display==='none' && getComputedStyle(document.querySelector('h1 .normalLogo')).display!=='none'")!="true")
+                throw new Exception("Ordinary clover logo did not restore");
             if(await normalPage.ExecuteScriptAsync("document.cookie.includes('kleverNormal=normal') && localStorage.getItem('kleverNormal')==='normal'")!="true")
                 throw new Exception("Normal data was altered");
             CloseTab(normalPrivacy);SelectTab(beforePrivate);

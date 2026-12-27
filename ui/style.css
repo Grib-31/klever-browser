@@ -212,3 +212,6 @@ body.incognito #shade:after{content:"";position:absolute;inset:0;background:rgba
 #tabs .privateTab{border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
 #tabs .privateTab>svg{color:var(--accent)}
 body.incognito #status{color:var(--accent)}
+h1 .privateLogo{display:none}
+body.incognito h1 .normalLogo{display:none}
+body.incognito h1 .privateLogo{display:block;width:1.13em;height:1.13em}

@@ -11,6 +11,7 @@
 <linearGradient id="tint" x2="0.85" y2="1"><stop stop-color="var(--a)"/><stop offset="1" stop-color="var(--b)"/></linearGradient>
 <path id="petal" d="M47 47C24 48 2 48 2 31C2 20 9 16 16 16C16 9 20 2 31 2C48 2 48 24 47 47"/>
 <symbol id="clover" viewBox="0 0 100 100"><g fill="url(#tint)"><use href="#petal"/><use href="#petal" transform="rotate(90 50 50)"/><use href="#petal" transform="rotate(180 50 50)"/><use href="#petal" transform="rotate(270 50 50)"/></g></symbol>
+<path id="privateLens" d="M0 -7C-6 -19 -20 -13 -18 -4C-17 1 -12 3 -8 3C-18 5 -19 16 -10 18C-4 20 0 13 0 7C0 13 4 20 10 18C19 16 18 5 8 3C12 3 17 1 18 -4C20 -13 6 -19 0 -7Z"/>
 </defs>
 </svg>
 <nav id="rail">
@@ -60,11 +61,18 @@
 <div id="wall"></div><div id="frame" aria-hidden="true"></div>
 <div id="shade"></div>
 <div id="center">
-<h1><svg viewBox="0 0 100 100" fill="url(#tint)" aria-hidden="true">
+<h1><svg class="normalLogo" viewBox="0 0 100 100" fill="url(#tint)" aria-hidden="true">
 <g><use href="#petal"/></g>
 <g><use href="#petal" transform="rotate(90 50 50)"/></g>
 <g><use href="#petal" transform="rotate(180 50 50)"/></g>
-<g><use href="#petal" transform="rotate(270 50 50)"/></g></svg><span>Клевер</span></h1>
+<g><use href="#petal" transform="rotate(270 50 50)"/></g></svg><svg class="privateLogo" viewBox="0 0 100 100" aria-hidden="true">
+<path d="M22 39 30 14Q32 8 39 11L50 17 61 11Q68 8 70 14L78 39Z" fill="url(#tint)" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+<path d="M26 32H74" fill="none" stroke="#101624" stroke-width="5" stroke-linecap="round"/>
+<path d="M8 40Q50 34 92 40Q97 41 96 44Q94 49 50 49Q6 49 4 44Q3 41 8 40Z" fill="url(#tint)" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+<path d="M9 67 5 64M45 68Q50 63 55 68M91 67 95 64" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"/>
+<use href="#privateLens" x="27" y="68" fill="url(#tint)" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+<use href="#privateLens" x="73" y="68" fill="url(#tint)" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+</svg><span>Клевер</span></h1>
 <form id="searchForm" autocomplete="off">
 <button id="engine" type="button" title="Выбрать поисковую систему"></button>
 <input id="search" aria-label="Поиск" placeholder="Поиск в интернете или адрес сайта" spellcheck="false">
