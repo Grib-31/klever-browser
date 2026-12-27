@@ -503,6 +503,60 @@ sealed partial class Browser
                prefs.transfers[0].path!=chosen || File.ReadAllText(chosen)!="SaveAs")
                 throw new Exception("Save As mismatch");
             log.Add("Save As cancel and custom path OK");
+            await Js("show('')");
+            await Wait(()=>!slidingPanel && right==0);
+            var site = selected.View!;
+            int wide = site.Width;
+            double initialZoom=site.ZoomFactor;
+            await site.CoreWebView2.ExecuteScriptAsync("""
+                document.body.innerHTML='<div style="position:fixed;inset:0;background:#bbddbb;display:grid;place-items:center"><div style="width:220px;height:130px;background:#993355"></div></div><div style="position:fixed;inset:0 auto 0 0;width:18%;background:white"><div style="background:#333;height:42px"></div></div>';
+                window.widths=[innerWidth];addEventListener('resize',()=>widths.push(innerWidth))
+                """);
+            await Task.Delay(200);
+            bool animated = await Js("animateUI()")=="true";
+            await Js("""
+                window.slideStats={frames:0,blended:0,gap:0,distortion:0,bottomGap:0,centerError:0,samples:0};
+                window.measureSlide=()=>{
+                    if(!panelSlide)return;
+                    if(!slideLayer.hidden){
+                        slideStats.frames++;
+                        if(slideLayer.children.length>1)slideStats.blended++;
+                        const img=slideLayer.firstElementChild, box=img.getBoundingClientRect();
+                        const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+                        slideStats.distortion=Math.max(slideStats.distortion,Math.abs(box.width*ih/iw-box.height));
+                        if(img.tagName==="CANVAS" && slideStats.frames%8===0){
+                            const pixels=img.getContext('2d').getImageData(Math.floor(iw/2),0,1,ih).data;
+                            let first=ih,last=-1;
+                            for(let y=0;y<ih;y++)if(pixels[4*y]>pixels[4*y+1]+55){first=Math.min(first,y);last=y}
+                            if(last<0)throw Error('Missing center marker');
+                            slideStats.samples++;
+                            slideStats.centerError=Math.max(slideStats.centerError,Math.abs((first+last+1)*box.height/ih-slideLayer.clientHeight)/2);
+                        }
+                        slideStats.bottomGap=Math.max(slideStats.bottomGap,slideLayer.getBoundingClientRect().bottom-box.bottom);
+                        slideStats.gap=Math.max(slideStats.gap,document.querySelector('#panel').getBoundingClientRect().left-slideLayer.getBoundingClientRect().right);
+                    }
+                    requestAnimationFrame(measureSlide);
+                };
+                show('menu');measureSlide()
+                """);
+            await Wait(()=>!slidingPanel && right>0 && site.Width<wide && site.Region==null);
+            await Task.Delay(150);
+            if(Math.Abs(site.ZoomFactor/initialZoom-site.Width/(double)wide)>.002)
+                throw new Exception("Panel zoom mismatch");
+            await Js("show('');measureSlide()");
+            await Wait(()=>!slidingPanel && right==0 && site.Width==wide && slideOwner==null);
+            await Task.Delay(150);
+            var widths=System.Text.Json.JsonSerializer.Deserialize<int[]>(await site.CoreWebView2.ExecuteScriptAsync("window.widths"))!;
+            log.Add("Menu page widths: "+string.Join(",",widths));
+            log.Add("Menu animation: "+await Js("slideStats"));
+            if(Math.Abs(site.ZoomFactor-initialZoom)>.0001 || Math.Abs(widths.First()-widths.Last())>1 ||
+                (animated && await Js("slideStats.samples>=2 && slideStats.centerError<3 && slideStats.blended===0 && slideStats.distortion<1 && slideStats.gap<1 && slideStats.bottomGap<1 && slideLayer.hidden")!="true"))
+                throw new Exception("Menu resize regression");
+            await Js("show('menu');setTimeout(()=>show(''),70);setTimeout(()=>show('settings'),130)");
+            await Task.Delay(600);
+            await Wait(()=>!slidingPanel && right>0 && site.Width<wide && site.Region==null);
+            await Js("show('')");
+            await Wait(()=>!slidingPanel && right==0 && site.Width==wide && site.Region==null);
             if (Environment.GetCommandLineArgs().Contains("--test-audio"))
             {
                 var mediaTab = selected;

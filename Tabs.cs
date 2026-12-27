@@ -48,6 +48,7 @@ sealed partial class Browser
         focusNew = false;
         if (selected != null && selected != t)
         {
+            EndSlide();
             if (full) Fullscreen(false);
             if (selected.View != null) selected.View.Hide();
             selected.Inactive = DateTime.UtcNow;
@@ -186,13 +187,17 @@ sealed partial class Browser
             page.ContainsFullScreenElementChanged += (_, _) => {
                 if (selected == t) Fullscreen(page.ContainsFullScreenElement);
             };
-            view.ZoomFactorChanged += (_, _) => { t.Zoom = view.ZoomFactor; if (selected == t) Sync(); };
+            view.ZoomFactorChanged += (_, _) => {
+                if (t.View!=view || Math.Abs(view.ZoomFactor-t.Zoom*t.PanelScale)<.0001) return;
+                t.Zoom = Math.Clamp(view.ZoomFactor/t.PanelScale,.25,4);
+                if (selected == t) Sync();
+            };
             page.ProcessFailed += (_, e) => {
                 if (exiting || view.IsDisposed) return;
                 if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
                     Notify("Страница остановлена. Обновите вкладку.");
             };
-            if(t.Zoom!=1)view.ZoomFactor=t.Zoom;
+            ApplyPanelZoom(t,view);
             page.IsMuted=t.Muted;
             page.Navigate(t.Url);
             if (selected == t) view.Focus();

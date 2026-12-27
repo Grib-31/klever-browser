@@ -22,6 +22,7 @@ sealed partial class Browser : Form
     CoreWebView2Environment engine = null!;
     Tab selected = null!;
     int next, top = 92, left = 56, right;
+    bool slidingPanel;
     bool ready, exiting, full;
     FormWindowState previous;
     Rectangle beforeFull;
@@ -142,6 +143,12 @@ sealed partial class Browser : Form
             ui.AddWebResourceRequestedFilter(Home + "*", CoreWebView2WebResourceContext.All);
             ui.WebResourceRequested += (_, e) => {
                 string name = e.Request.Uri[Home.Length..];
+                if (name == slideResource && slideImage != null)
+                {
+                    e.Response=engine.CreateWebResourceResponse(new MemoryStream(slideImage,false),200,"OK",
+                        "Content-Type: image/jpeg\r\nCache-Control: no-store");
+                    return;
+                }
                 if(name.Length==0){
                     StartupLog("shell resource page");
                     string nonce=Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(18));
@@ -250,8 +257,28 @@ sealed partial class Browser : Form
             case "marked" when test:
                 if (arg.GetInt32() == selected.Id) tabRendered?.TrySetResult(selected.Id);
                 break;
+            case "slideCapture":
+                if (arg[1].GetInt32()==selected.Id && !full && selected.View?.CoreWebView2!=null)
+                    _ = CaptureSlide(arg[0].GetInt32(),selected,false);
+                break;
+            case "slideStart":
+                if (arg[1].GetInt32()==selected.Id && selected.View is {} site && !full)
+                {
+                    slideOwner=site;
+                    site.SendToBack();
+                    right=arg[2].GetInt32();
+                    slidingPanel=true;
+                    Place();
+                    _ = CaptureSlide(arg[0].GetInt32(),selected,true);
+                }
+                break;
+            case "slideEnd":
+                EndSlide();
+                Send(new { slideRestored=arg.GetInt32() });
+                break;
             case "layout":
                 left = arg[0].GetInt32(); top = arg[1].GetInt32(); right = arg[2].GetInt32();
+                slidingPanel = arg[3].GetBoolean();
                 if(!placing)Place(); break;
             case "options":
                 int oldSleep = prefs.Number("sleep", 5);
@@ -306,7 +333,10 @@ sealed partial class Browser : Form
                 else owner.OpenDefaultDownloadDialog();
                 break;
             case "zoom":
-                if (selected.View is { } w) w.ZoomFactor = Math.Clamp(arg.GetDouble(), .25, 4);
+                if (selected.View is { } w) {
+                    selected.Zoom = Math.Clamp(arg.GetDouble(), .25, 4);
+                    ApplyPanelZoom(selected,w);
+                }
                 Sync(); break;
             case "min": WindowState = FormWindowState.Minimized; break;
             case "max": Maximize(); break;
@@ -413,6 +443,60 @@ sealed partial class Browser : Form
     int Px(int units) => (int)Math.Round(units * DeviceDpi / 96.0);
     int Edge => full || WindowState == FormWindowState.Maximized ? 0 : Px(4);
     bool placing;
+    WebView2? slideOwner;
+    string? slideResource;
+    byte[]? slideImage;
+    int slideGeneration;
+
+    void EndSlide()
+    {
+        slideGeneration++;
+        slideResource=null;
+        slideImage=null;
+        var view=slideOwner;
+        slideOwner=null;
+        if(view!=null && !view.IsDisposed && view==selected?.View){
+            view.BringToFront();
+            cover?.BringToFront();
+        }
+    }
+
+    async Task CaptureSlide(int id, Tab tab, bool destination)
+    {
+        int generation=++slideGeneration;
+        var view=tab.View;
+        try {
+            // The narrower viewport contains enough vertical content for the whole slide.
+            if(destination) await Task.Delay(65);
+            if(exiting || generation!=slideGeneration || selected!=tab || view?.CoreWebView2==null)return;
+            using var buffer=new MemoryStream();
+            for(int attempt=0;;attempt++){
+                buffer.SetLength(0);
+                await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg,buffer);
+                if(exiting || generation!=slideGeneration || selected!=tab || tab.View!=view)return;
+                buffer.Position=0;
+                using var frame=Image.FromStream(buffer,false,false);
+                if(frame.Width==view.Width && frame.Height==view.Height)break;
+                if(attempt>=3)return;
+                await Task.Delay(32);
+                if(exiting || generation!=slideGeneration || selected!=tab || tab.View!=view)return;
+            }
+            slideImage=buffer.ToArray();
+            slideResource="slide-"+Guid.NewGuid().ToString("N");
+            Send(new { slideFrame=id, destination, src=slideResource });
+        }
+        catch(Exception ex) when(ex is InvalidOperationException or COMException or ArgumentException) {
+            if(!exiting && generation==slideGeneration)Send(new {slideFrame=id,destination,src=""});
+        }
+    }
+    void ApplyPanelZoom(Tab tab, WebView2 view)
+    {
+        int available=Math.Max(1,shell.Width-Px(left));
+        tab.PanelScale=full ? 1 : Math.Clamp((available-Px(right))/(double)available,.25,1);
+        if(view.CoreWebView2!=null && Math.Abs(view.ZoomFactor-tab.Zoom*tab.PanelScale)>.0001)
+            view.ZoomFactor=tab.Zoom*tab.PanelScale;
+    }
+
     void Place()
     {
         if (WindowState == FormWindowState.Minimized || exiting) return;
@@ -424,12 +508,14 @@ sealed partial class Browser : Form
         if(cover!=null)cover.Bounds=rect;
         if (!full) rect = Rectangle.FromLTRB(rect.Left + Px(left), rect.Top + Px(top),
             Math.Max(rect.Left + Px(left + 1), rect.Right - Px(right)), rect.Bottom);
-        if (selected?.View is { } view && view.Bounds!=rect){
+        if (selected?.View is { } view){
+            ApplyPanelZoom(selected,view);
+            if(view.Bounds==rect)return;
             // WebView2 resizing can pump messages. Reconcile any newer bounds after it returns.
-            var applied=(left,top,right);
+            var applied=(left,top,right,slidingPanel);
             placing=true;
             try{view.Bounds=rect;}finally{placing=false;}
-            if(applied!=(left,top,right)&&!exiting)BeginInvoke(Place);
+            if(applied!=(left,top,right,slidingPanel)&&!exiting)BeginInvoke(Place);
         }
     }
 

@@ -75,13 +75,15 @@ function slideLayout(){
 }
 function layout(){
  if(layoutFrame)return;
- layoutFrame=requestAnimationFrame(()=>{
+ layoutFrame=requestAnimationFrame(now=>{
   layoutFrame=0;
+  advancePanel(now);
   const drawer=$("#panel").getBoundingClientRect();
+  const sliding=!!panelSlide;
   const dims=[Math.round($("header").getBoundingClientRect().left),$("header").offsetHeight,
-   drawer.width?Math.max(0,Math.round(innerWidth-drawer.left)):0];
-  if(String(dims)!==lastLayout){lastLayout=String(dims);send("layout",dims)}
-  if(tab.url&&performance.now()<layoutUntil)layout();
+   drawer.width?Math.max(0,Math.round(innerWidth-drawer.left)):0,sliding];
+  if(!panelSlide?.preview&&String(dims)!==lastLayout){lastLayout=String(dims);send("layout",dims)}
+  if(sliding||(tab.url&&performance.now()<layoutUntil))layout();
  });
 }
 function save(){send("options",p)}
@@ -142,6 +144,7 @@ function activeButtons(){
 }
 function redraw(){
  tab=state.tabs.find(t=>t.id===state.id);
+ if(panelSlide && panelSlide.site!==(tab.url?tab.id:null))finishSlide();
  const list=$("#tabs");
  const ids=new Set(state.tabs.map(t=>t.id));
  for(const b of [...list.children])if(!ids.has(+b.dataset.id))b.remove();
@@ -344,6 +347,8 @@ document.onkeydown=e=>{
  if(e.key==="Enter"&&panel==="pin"&&e.target.tagName==="INPUT")action("savePin");
 };
 chrome.webview.addEventListener("message",({data:m})=>{
+ if(m.slideRestored){if(!panelSlide&&m.slideRestored===slideSerial)clearSlideLayer();return}
+ if(m.slideFrame){receiveSlideFrame(m);return}
  if(m.about&&panel==="about"){
   content.innerHTML='<h3>Клевер '+esc(m.about)+'</h3><p class="muted">Windows x64 · WebView2 '+esc(m.runtime)+'</p>'+
    '<h3>Лицензии компонентов</h3>'+Object.entries(m.notices).map(([name,value])=>
@@ -395,5 +400,5 @@ chrome.webview.addEventListener("message",({data:m})=>{
  else if(m.action==="home"){show("");search.value=""}
  else if(m.action)action(m.action);
 });
-window.onresize=layout;
+window.onresize=()=>{finishSlide();layout()};
 

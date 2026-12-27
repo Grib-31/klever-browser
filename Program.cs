@@ -60,7 +60,7 @@ sealed class Tab(int id)
     public bool Parked, Keep, SafeGet, CanDrop;
     public int ScrollY;
     public string RestoreUrl = "";
-    public double Zoom = 1;
+    public double Zoom = 1, PanelScale = 1;
     public DateTime Inactive = DateTime.UtcNow;
 }
 
