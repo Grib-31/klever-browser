@@ -163,19 +163,30 @@ sealed partial class Browser
                 throw new Exception("Classic quick-link layout");
             await Js("""
                 setTileOption("tileLayout","cards");
-                setTileOption("tileTint","theme");
                 setTileOption("tileBoard","compact");
                 setTileOption("tileGap","16");
                 """);
-            if(await Js("document.body.dataset.tileLayout==='cards' && document.body.dataset.tileTint==='theme' && document.body.dataset.tileBoard==='compact' && p.tileGap===16 && getComputedStyle(document.querySelector('#shortcuts')).columnGap==='16px'")!="true")
+            if(await Js("document.body.dataset.tileLayout==='cards' && document.body.dataset.tileBoard==='compact' && p.tileGap===16 && getComputedStyle(document.querySelector('#shortcuts')).columnGap==='16px'")!="true")
                 throw new Exception("Quick-link settings");
             await Js("""
-                setTileOption("tileTint","site");
                 setTileOption("tileBoard","auto");
                 setTileOption("tileGap","10");
                 show("");
                 """);
-            log.Add("Quick-link appearance and legacy migration OK");
+            // The same palette must color every tile, even after changing both gradient stops.
+            if(await Js("!Object.hasOwn(loadStyle({version:7,tileTint:'site'}),'tileTint')")!="true")
+                throw new Exception("Legacy tile tint migration");
+            await Js("""
+                window.tilePaletteBefore=p.customColors;
+                window.tileColorsBefore=[p.a,p.b];
+                window.tileBackgroundBefore=getComputedStyle(document.querySelector('#shortcuts .tile i')).backgroundImage;
+                p.customColors=true;p.a="#9a66ff";p.b="#19e4dd";appearance();
+                """);
+            if(await Js("(()=>{const backgrounds=[...document.querySelectorAll('#shortcuts .tile i')].map(e=>getComputedStyle(e).backgroundImage);return new Set(backgrounds).size===1&&backgrounds[0]!==window.tileBackgroundBefore&&backgrounds[0].includes('linear-gradient')})()")!="true")
+                throw new Exception("Quick-link custom gradient");
+            await Preview("tiles-custom");
+            await Js("p.customColors=window.tilePaletteBefore;[p.a,p.b]=window.tileColorsBefore;appearance()");
+            log.Add("Quick-link appearance, theme gradient and legacy migration OK");
             await Preview("normal");
             await Js("show('settings');document.querySelector('[data-go=about]').click()");
             for(int i=0;i<50&&await Js("document.querySelectorAll('.notice pre').length")!="5";i++)await Task.Delay(100);

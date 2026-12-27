@@ -40,11 +40,11 @@ const art={
 const brand=name=>'<svg viewBox="0 0 24 24">'+art[name]+'</svg>';
 const engines={Google:"https://www.google.com/search?q=",Яндекс:"https://yandex.ru/search/?text=",DuckDuckGo:"https://duckduckgo.com/?q="};
 const defaults={
- version:7,theme:0,a:"#ff4678",b:"#9a6aff",customColors:false,scene:"auto",game:false,dim:9,engine:"Google",clock:true,links:true,sidebar:true,compact:false,motion:true,
+ version:8,theme:0,a:"#ff4678",b:"#9a6aff",customColors:false,scene:"auto",game:false,dim:9,engine:"Google",clock:true,links:true,sidebar:true,compact:false,motion:true,
  pins:[],limit:4,welcome:true,tabForm:"cut",buttonForm:"cut",outlines:{},linkPalette:true,
  widget:"time",clockSkin:"theme",clockAnim:"rise",focusMinutes:25,note:"",zone:"Europe/Moscow",tileForm:"soft",
  clockType:"glass",clockSize:100,clockAlpha:52,clockDate:true,seconds:false,
- tileSize:56,tileLayout:"cards",tileTint:"site",tileBoard:"auto",tileGap:10,labels:true,logo:true,opacity:60,glow:55,align:"center",shape:"soft",font:"manrope",hour12:false,eco:false,
+ tileSize:56,tileLayout:"cards",tileBoard:"auto",tileGap:10,labels:true,logo:true,opacity:60,glow:55,align:"center",shape:"soft",font:"manrope",hour12:false,eco:false,
  remember:true,restore:false,askDownload:true,overlayMenu:false,sleep:5,bookmarks:[],
  tiles:[["YouTube","https://www.youtube.com/"],["VK","https://vk.com/"],["Telegram","https://web.telegram.org/"],["GitHub","https://github.com/"],["Яндекс","https://ya.ru/"]].map(([title,url])=>({title,url}))
 };
@@ -96,11 +96,7 @@ function tiles(){
  [...p.tiles,null].forEach((item,i)=>{
   let b=document.createElement("button");b.className="tile";b.style.setProperty("--i",i);
   const title=item?.title||"Добавить";
-  if(item){
-   const domain=host(item.url).replace(/^www\./,"");
-   const hues={"youtube.com":0,"vk.com":215,"web.telegram.org":198,"github.com":225,"ya.ru":8};
-   b.style.setProperty("--site-hue",Object.hasOwn(hues,domain)?hues[domain]:[...domain].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,186));
-  }else b.classList.add("addTile");
+  if(!item)b.classList.add("addTile");
   b.title=item?item.url+" · Правая кнопка — изменить · Перетащите для сортировки":title;
   if(item){
    b.draggable=true;

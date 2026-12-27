@@ -174,8 +174,16 @@ body[data-tile-layout=cards] .tile i{width:100%;height:100%;font-size:23px}
 body[data-tile-layout=cards] .tile i>svg,body[data-tile-layout=cards] .tile i>img{width:29px;height:29px}
 body[data-tile-layout=cards]:not(.plain) .tile i>svg,body[data-tile-layout=cards]:not(.plain) .tile i>img,body[data-tile-layout=cards]:not(.plain) .tile i>.mono{transform:translateY(-8px)}
 body[data-tile-layout=cards] .tile span{position:absolute;inset:auto 8px 7px;font-size:12px;line-height:1.2;font-weight:650;pointer-events:none}
-body[data-tile-layout=cards][data-tile-tint=site] .tile:not(.addTile) i{background:linear-gradient(145deg,hsl(var(--site-hue) 58% 34% / .91),hsl(var(--site-hue) 36% 16% / .94))}
-body[data-tile-layout=cards] .tile.addTile i{border-style:dashed;background:var(--card);box-shadow:none}
+/* One palette for every quick link, including the classic icon layout. */
+body[data-tile-layout] #shortcuts .tile i{
+ background:linear-gradient(135deg,color-mix(in srgb,var(--a) 36%,#101624),color-mix(in srgb,var(--b) 42%,#101624));
+ border-color:color-mix(in srgb,var(--a) 45%,transparent);
+}
+body[data-tile-layout].game #shortcuts .tile i{
+ background:linear-gradient(135deg,color-mix(in srgb,var(--a) 27%,#080b14),color-mix(in srgb,var(--b) 33%,#080b14));
+}
+body[data-tile-layout] #shortcuts .tile:is(:hover,:focus-visible) i{border-color:var(--accent)}
+body[data-tile-layout=cards] .tile.addTile i{border-style:dashed;box-shadow:none}
 body[data-tile-layout=cards] .tile:hover i,body[data-tile-layout=cards] .tile:focus-visible i{transform:none;border-color:var(--accent)}
 body[data-tile-layout=cards] .tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--tile-radius)}
 body[data-tile-layout=cards] .tile:hover svg{animation:none}
