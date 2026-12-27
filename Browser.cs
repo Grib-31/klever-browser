@@ -123,7 +123,11 @@ sealed partial class Browser : Form
             Place();
             if (prefs.maximized || Width == Screen.FromControl(this).WorkingArea.Width) Maximize();
             engine = await CoreWebView2Environment.CreateAsync(null, Path.Combine(profile, "WebView"),
-                new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled=true });
+                new CoreWebView2EnvironmentOptions {
+                    AreBrowserExtensionsEnabled = true,
+                    // Keep audio in the WebView2 browser process for Discord window capture.
+                    AdditionalBrowserArguments = "--disable-features=AudioServiceOutOfProcess"
+                });
             if (exiting) return;
             await shell.EnsureCoreWebView2Async(engine);
             if (exiting) return;

@@ -503,6 +503,18 @@ sealed partial class Browser
                prefs.transfers[0].path!=chosen || File.ReadAllText(chosen)!="SaveAs")
                 throw new Exception("Save As mismatch");
             log.Add("Save As cancel and custom path OK");
+            if (Environment.GetCommandLineArgs().Contains("--test-audio"))
+            {
+                var mediaTab = selected;
+                var page = mediaTab.View!.CoreWebView2;
+                await page.CallDevToolsProtocolMethodAsync("Runtime.evaluate", """
+                    {"userGesture":true,"expression":"const ctx=new AudioContext(),tone=ctx.createOscillator(),gain=ctx.createGain();gain.gain.value=0.005;tone.connect(gain).connect(ctx.destination);tone.start();tone.stop(ctx.currentTime+1);"}
+                    """);
+                await Wait(()=>mediaTab.Audio);
+                await Wait(()=>!mediaTab.Audio);
+                await page.ExecuteScriptAsync("ctx.close()");
+                log.Add("WebView2 audio playback started and stopped OK");
+            }
             log.Add("PASS");
         }
         catch (Exception ex) { log.Add(ex.ToString()); Environment.ExitCode = 1; }
