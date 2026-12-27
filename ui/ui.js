@@ -208,7 +208,9 @@ function redraw(){
  const statusIcon=tab.private?"private":tab.url?(tab.url.startsWith("https:")?"lock":"globe"):"search";
  if($("#status").glyph!==statusIcon){$("#status").innerHTML=icon(statusIcon);$("#status").glyph=statusIcon}
  $("#status").title=tab.private?"Инкогнито · отдельный сеанс":tab.url?host(tab.url):"Поиск";
+ const privatePaletteChanged=document.body.classList.contains("incognito")!==!!tab.private;
  document.body.classList.toggle("incognito",!!tab.private);
+ if(privatePaletteChanged)appearance();
  if(tab.url&&!(panel==="theme"&&section==="clock"&&p.widget==="focus"))clearTimeout(clockJob);
  document.body.classList.toggle("web",!!tab.url);
  document.body.classList.toggle("busy",tab.busy);

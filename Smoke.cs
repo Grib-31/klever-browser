@@ -151,11 +151,17 @@ sealed partial class Browser
             var normalPage = normalPrivacy.View!.CoreWebView2;
             if(await normalPage.ExecuteScriptAsync("document.cookie='kleverNormal=normal; path=/';localStorage.setItem('kleverNormal','normal');document.cookie.includes('kleverNormal=normal')")!="true")
                 throw new Exception("Normal test cookie");
-            await Js("show('menu');document.querySelector('[data-go=newPrivate]').click()");
+            await Js("window.normalPalette=['--a','--b'].map(k=>document.documentElement.style.getPropertyValue(k));show('menu');document.querySelector('[data-go=newPrivate]').click()");
             await Wait(()=>selected.IsPrivate && !syncQueued);
             var firstPrivate = selected;
             if(await Js("document.body.classList.contains('incognito') && document.querySelector('.tab.selected span').textContent==='Новая вкладка инкогнито' && getComputedStyle(document.querySelector('#shade'),'::after').backgroundColor==='rgba(0, 0, 0, 0.4)' && urlOf('privacy test').startsWith(engines[p.engine])")!="true")
                 throw new Exception("Private tab shell or selected engine");
+            if(await Js("JSON.stringify(['--a','--b'].map(k=>document.documentElement.style.getPropertyValue(k)))===JSON.stringify(window.normalPalette.map(c=>'#'+[1,3,5].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*0.6).toString(16).padStart(2,'0')).join('')))")!="true")
+                throw new Exception("Private palette is not 40% darker");
+            await Js("window.privateOriginalColors=[p.customColors,p.a,p.b];p.customColors=true;p.a='#abcdef';p.b='#123456';appearance()");
+            if(await Js("document.documentElement.style.getPropertyValue('--a')==='#677b8f' && document.documentElement.style.getPropertyValue('--b')==='#0b1f34' && p.a==='#abcdef' && p.b==='#123456'")!="true")
+                throw new Exception("Private custom gradient");
+            await Js("[p.customColors,p.a,p.b]=window.privateOriginalColors;appearance()");
             await Preview("incognito");
             await Js("search.value='https://perf.test/incognito-a';document.querySelector('#searchForm').requestSubmit()");
             await Wait(()=>!firstPrivate.Busy && firstPrivate.View?.CoreWebView2 != null);
@@ -204,6 +210,9 @@ sealed partial class Browser
                 await freshPrivate.View!.CoreWebView2.ExecuteScriptAsync("!document.cookie.includes('kleverPrivate=') && localStorage.getItem('kleverPrivate')===null")!="true")
                 throw new Exception("Private data survived last tab close");
             CloseTab(freshPrivate);
+            await Wait(()=>!syncQueued);
+            if(await Js("!document.body.classList.contains('incognito') && JSON.stringify(['--a','--b'].map(k=>document.documentElement.style.getPropertyValue(k)))===JSON.stringify(window.normalPalette)")!="true")
+                throw new Exception("Ordinary palette did not restore");
             if(await normalPage.ExecuteScriptAsync("document.cookie.includes('kleverNormal=normal') && localStorage.getItem('kleverNormal')==='normal'")!="true")
                 throw new Exception("Normal data was altered");
             CloseTab(normalPrivacy);SelectTab(beforePrivate);

@@ -67,8 +67,14 @@ function applyTileBackground(){
  style.setProperty("--tile-fill-b",p.tileColorB);
  style.setProperty("--tile-opacity",(100-p.tileTransparency)+"%");
 }
+function displayPalette(){
+ const colors=p.customColors?[p.a,p.b]:pairColors(themes[p.theme]);
+ if(!tab.private)return colors;
+ // Mix each saved RGB stop with 40% black without modifying the saved theme.
+ return colors.map(color=>/^#[0-9a-f]{6}$/i.test(color)?"#"+[1,3,5].map(i=>Math.round(parseInt(color.slice(i,i+2),16)*.6).toString(16).padStart(2,"0")).join(""):color);
+}
 function appearance(){
- const t=themes[p.theme], [a,b]=p.customColors?[p.a,p.b]:pairColors(t);
+ const t=themes[p.theme], [a,b]=displayPalette();
  const style=document.documentElement.style,body=document.body;
  const scene=p.scene==="auto"?t[1]:p.scene;
  const values={a,b,dimness:p.dim/100,glass:p.opacity/100,glow:p.eco?0:p.glow/100,

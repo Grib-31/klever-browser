@@ -74,7 +74,7 @@ function applyDesign(){
  }
  body.classList.toggle("customForm",p.game||!!p.dayTabs||!!p.dayButtons);
  // Brighten very dark user palettes only for text and icons on the dark shell.
- const [a,b]=p.customColors?[p.a,p.b]:pairColors(themes[p.theme]);
+ const [a,b]=displayPalette();
  const luma=color=>[.2126,.7152,.0722].reduce((v,k,i)=>{
   const x=parseInt(color.slice(1+i*2,3+i*2),16)/255;
   return v+k*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
