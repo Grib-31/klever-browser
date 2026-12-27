@@ -40,11 +40,11 @@ const art={
 const brand=name=>'<svg viewBox="0 0 24 24">'+art[name]+'</svg>';
 const engines={Google:"https://www.google.com/search?q=",Яндекс:"https://yandex.ru/search/?text=",DuckDuckGo:"https://duckduckgo.com/?q="};
 const defaults={
- version:8,theme:0,a:"#ff4678",b:"#9a6aff",customColors:false,scene:"auto",game:false,dim:9,engine:"Google",clock:true,links:true,sidebar:true,compact:false,motion:true,
+ version:9,theme:0,a:"#ff4678",b:"#9a6aff",customColors:false,scene:"auto",game:false,dim:9,engine:"Google",clock:true,links:true,sidebar:true,compact:false,motion:true,
  pins:[],limit:4,welcome:true,tabForm:"cut",buttonForm:"cut",outlines:{},linkPalette:true,
  widget:"time",clockSkin:"theme",clockAnim:"rise",focusMinutes:25,note:"",zone:"Europe/Moscow",tileForm:"soft",
  clockType:"glass",clockSize:100,clockAlpha:52,clockDate:true,seconds:false,
- tileSize:56,tileLayout:"cards",tileBoard:"auto",tileGap:10,labels:true,logo:true,opacity:60,glow:55,align:"center",shape:"soft",font:"manrope",hour12:false,eco:false,
+ tileSize:56,tileLayout:"cards",tileBoard:"auto",tileGap:10,tileBackground:"theme",tileColorA:"#7148bb",tileColorB:"#26adad",tileTransparency:0,labels:true,logo:true,opacity:60,glow:55,align:"center",shape:"soft",font:"manrope",hour12:false,eco:false,
  remember:true,restore:false,askDownload:true,overlayMenu:false,sleep:5,bookmarks:[],
  tiles:[["YouTube","https://www.youtube.com/"],["VK","https://vk.com/"],["Telegram","https://web.telegram.org/"],["GitHub","https://github.com/"],["Яндекс","https://ya.ru/"]].map(([title,url])=>({title,url}))
 };
@@ -284,6 +284,7 @@ content.oninput=e=>{
  p[k]=el.type==="checkbox"?el.checked:(el.type==="range"||k==="sleep"||k==="limit")?+el.value:el.value;
  if(k==="overlayMenu"){finishSlide();save();layout();return}
  if(k==="askDownload"){save();return}
+ if(k==="tileBackground"){applyTileBackground();save();renderStyle();return}
  if(k==="limit"||k==="sleep")refreshMemoryControls();
  if(k==="linkPalette"&&p.linkPalette){
   const index=themes.findIndex(t=>t[1]===p.scene);
@@ -293,6 +294,7 @@ content.oninput=e=>{
  if(k==="note"){updateClockStyle();save();return}
  if(el.type==="color"&&(k==="a"||k==="b"))p.customColors=true;
  if(el.type==="range")el.nextElementSibling.textContent=el.value;
+ if(["tileTransparency","tileColorA","tileColorB"].includes(k)){applyTileBackground();return}
  if(el.type==="range"&&["glow","dim","opacity","tileSize"].includes(k)){
   const name={glow:"glow",dim:"dimness",opacity:"glass",tileSize:"size"}[k];
   document.documentElement.style.setProperty("--"+name,k==="tileSize"?p[k]+"px":p.eco&&k==="glow"?0:p[k]/100);

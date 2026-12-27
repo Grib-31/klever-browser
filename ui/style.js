@@ -23,11 +23,14 @@ function loadStyle(options){
  // Existing profiles keep their original layout; new profiles start with cards.
  if(options&&!options.tileLayout)data.tileLayout="icons";
  if(!["cards","icons"].includes(data.tileLayout))data.tileLayout=defaults.tileLayout;
- delete data.tileTint; // All quick links now follow the selected palette.
+ delete data.tileTint; // Pre-v8 site tints are superseded by explicit fill modes.
+ if(!["theme","gradient","solid"].includes(data.tileBackground))data.tileBackground=defaults.tileBackground;
+ for(const key of ["tileColorA","tileColorB"])if(typeof data[key]!=="string"||!/^#[0-9a-f]{6}$/i.test(data[key]))data[key]=defaults[key];
+ data.tileTransparency=Number.isFinite(data.tileTransparency)?Math.round(Math.max(0,Math.min(100,data.tileTransparency))):defaults.tileTransparency;
  if(!["auto","compact","wide"].includes(data.tileBoard))data.tileBoard=defaults.tileBoard;
  data.tileGap=Number.isFinite(data.tileGap)?Math.max(4,Math.min(20,data.tileGap)):defaults.tileGap;
  delete data.tabNames;
- data.version=8;
+ data.version=9;
  if(!options?.tileForm)data.tileForm=({circle:"pill",square:"square"})[data.shape]||(data.game?"cut":"soft");
  const paired=themes.findIndex(t=>t[1]===data.scene);
  if(data.linkPalette&&paired>=0&&!data.customColors){data.theme=paired;data.scene="auto"}
@@ -56,6 +59,14 @@ function chooseArt(key){
 function pairColors(t){
  return p.game?[t[4],t[5]]:[t[2],t[3]];
 }
+function applyTileBackground(){
+ const style=document.documentElement.style,body=document.body;
+ body.dataset.tileBackground=p.tileBackground;
+ body.classList.toggle("tileClear",p.tileTransparency===100);
+ style.setProperty("--tile-fill-a",p.tileColorA);
+ style.setProperty("--tile-fill-b",p.tileColorB);
+ style.setProperty("--tile-opacity",(100-p.tileTransparency)+"%");
+}
 function appearance(){
  const t=themes[p.theme], [a,b]=p.customColors?[p.a,p.b]:pairColors(t);
  const style=document.documentElement.style,body=document.body;
@@ -71,6 +82,7 @@ function appearance(){
  body.dataset.tileLayout=p.tileLayout;
  body.dataset.tileBoard=p.tileBoard;
  style.setProperty("--tile-gap",p.tileGap+"px");
+ applyTileBackground();
  body.dataset.align=p.align;
  body.dataset.shape=p.shape;
  body.dataset.font=p.font;
@@ -124,7 +136,12 @@ function renderStyle(){
    select("tileBoard","Ширина блока",{compact:"Узкая",auto:"По окну",wide:"Широкая"})+
    slider("tileSize","Размер плиток",42,70)+slider("tileGap","Расстояние",4,20)+
    toggle("links","Показывать плитки")+toggle("labels","Подписи плиток")+
-   '<p class="muted">Цвет плиток автоматически меняется вместе с темой и своим градиентом. Перетащите ссылку для сортировки; правый клик открывает её параметры.</p>';
+   '<h3>Фон плиток</h3>'+select("tileBackground","Тип фона",{theme:"Как тема",gradient:"Свой градиент",solid:"Сплошной цвет"})+
+   (p.tileBackground==="theme"?'<p class="muted">Автоматически следует цветам темы.</p>':
+    '<div class="row colors">'+(p.tileBackground==="solid"?"Цвет фона":"Цвета градиента")+'<input aria-label="Цвет начала фона плиток" type="color" data-key="tileColorA" value="'+p.tileColorA+'">'+
+    (p.tileBackground==="gradient"?'<input aria-label="Цвет конца градиента плиток" type="color" data-key="tileColorB" value="'+p.tileColorB+'">':"")+'</div>')+
+   slider("tileTransparency","Прозрачность фона, %",0,100)+
+   '<p class="muted">100% — фон полностью прозрачный. Значки, подписи и контур сохраняются. Перетащите ссылку для сортировки; правый клик открывает её параметры.</p>';
  }else{
   html+=shapePanel()+toggle("welcome","Приветствие при запуске")+'<button class="secondary" data-style="welcome">Посмотреть приветствие</button>'+
    slider("opacity","Плотность фона",35,95)+
@@ -162,7 +179,7 @@ function styleClick(d){
   p.outlines={};p.tabForm=p.buttonForm="cut";p.welcome=true;
   delete p.dayTabs;delete p.dayButtons;
   for(const key of ["linkPalette","tileForm","widget","clockSkin","clockAnim","focusMinutes","zone"])p[key]=defaults[key];
-  for(const key of ["theme","a","b","customColors","scene","game","dim","clock","links","sidebar","compact","motion","tileSize","tileLayout","tileBoard","tileGap","labels","logo","opacity","glow","align","shape","font","hour12","eco"])p[key]=defaults[key];
+  for(const key of ["theme","a","b","customColors","scene","game","dim","clock","links","sidebar","compact","motion","tileSize","tileLayout","tileBoard","tileGap","tileBackground","tileColorA","tileColorB","tileTransparency","labels","logo","opacity","glow","align","shape","font","hour12","eco"])p[key]=defaults[key];
   for(const key of ["clockType","clockSize","clockAlpha","clockDate","seconds"])p[key]=defaults[key];
   section="themes";content.scrollTop=0;
  }else return false;

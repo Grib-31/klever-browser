@@ -187,6 +187,52 @@ sealed partial class Browser
             await Preview("tiles-custom");
             await Js("p.customColors=window.tilePaletteBefore;[p.a,p.b]=window.tileColorsBefore;appearance()");
             log.Add("Quick-link appearance, theme gradient and legacy migration OK");
+            // Background options are separate from global appearance and leave glyphs opaque.
+            if(await Js("loadStyle({version:8}).tileBackground==='theme' && loadStyle({version:8}).tileTransparency===0 && loadStyle({tileTransparency:200}).tileTransparency===100")!="true")
+                throw new Exception("Tile background migration");
+            await Js("""
+                show("theme");section="tiles";renderStyle();
+                setTileOption("tileBackground","gradient");
+                setTileOption("tileColorA","#8b46c9");
+                setTileOption("tileColorB","#13bba4");
+                setTileOption("tileTransparency","35");
+                window.customTileFill=getComputedStyle(document.querySelector('#shortcuts .tile i')).backgroundImage;
+                """);
+            if(await Js("p.tileBackground==='gradient' && p.tileColorA==='#8b46c9' && p.tileColorB==='#13bba4' && p.tileTransparency===35 && document.documentElement.style.getPropertyValue('--tile-opacity')==='65%' && window.customTileFill.includes('linear-gradient') && p.a===window.tileColorsBefore[0] && p.b===window.tileColorsBefore[1]")!="true")
+                throw new Exception("Independent tile gradient");
+            await Preview("tiles-fill-settings");
+            await Js("""
+                p.customColors=true;p.a="#ff5500";p.b="#35aaff";appearance();
+                """);
+            if(await Js("getComputedStyle(document.querySelector('#shortcuts .tile i')).backgroundImage===window.customTileFill")!="true")
+                throw new Exception("Tile gradient changed with theme");
+            await Js("""
+                p.customColors=window.tilePaletteBefore;[p.a,p.b]=window.tileColorsBefore;appearance();
+                setTileOption("tileBackground","solid");
+                setTileOption("tileColorA","#3050c0");
+                setTileOption("tileTransparency","0");
+                window.tilePixel=()=>{
+                  const canvas=document.createElement("canvas");canvas.width=canvas.height=1;
+                  const ctx=canvas.getContext("2d");ctx.fillStyle=getComputedStyle(document.querySelector('#shortcuts .tile i')).backgroundColor;ctx.fillRect(0,0,1,1);
+                  return [...ctx.getImageData(0,0,1,1).data]
+                };
+                """);
+            if(await Js("getComputedStyle(document.querySelector('#shortcuts .tile i')).backgroundImage==='none' && JSON.stringify(window.tilePixel())==='[48,80,192,255]'")!="true")
+                throw new Exception("Solid tile color");
+            await Js("setTileOption('tileTransparency','50')");
+            if(await Js("Math.abs(window.tilePixel()[3]-128)<=1")!="true")
+                throw new Exception("Partial tile transparency");
+            await Js("setTileOption('tileTransparency','100');show('')");
+            if(await Js("window.tilePixel()[3]===0 && getComputedStyle(document.querySelector('#shortcuts .tile i')).opacity==='1'")!="true")
+                throw new Exception("Transparent tile background");
+            await Preview("tiles-clear");
+            await Js("""
+                p.tileBackground=defaults.tileBackground;p.tileTransparency=defaults.tileTransparency;
+                p.tileColorA=defaults.tileColorA;p.tileColorB=defaults.tileColorB;
+                appearance();save();
+                """);
+            log.Add("Independent gradient, solid fill, transparency and legacy defaults OK");
+
             await Preview("normal");
             await Js("show('settings');document.querySelector('[data-go=about]').click()");
             for(int i=0;i<50&&await Js("document.querySelectorAll('.notice pre').length")!="5";i++)await Task.Delay(100);
