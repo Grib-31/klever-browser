@@ -31,7 +31,7 @@ function clearSlideLayer(){
  slideLayer.style.transform="";
 }
 function releaseSlide(){
- if(panelSlide?.site)send("slideEnd",panelSlide.id);
+ if(panelSlide?.capture)send("slideEnd",panelSlide.id);
  // Leave the final frame in place until the native site is back in front.
  if(!panelSlide?.preview)clearSlideLayer();
  panelSlide=null;
@@ -90,14 +90,16 @@ function paintSlide(s,width){
  const c=s.canvas,ctx=c.getContext("2d");
  const [split,leftAnchor,mainAnchor]=s.anchors;
  const cut=Math.round(c.width*split);
- const overflow=Math.max(0,c.height-slideLayer.clientHeight*c.width/width);
+ const overflow=Math.max(0,c.height-s.visibleHeight*c.width/width);
  // Both regions use the same isotropic scale and disjoint source rectangles.
- function draw(x,w,anchor){
+ function draw(x,w,anchor,key){
   if(!w)return;
   const dy=Math.floor(overflow*anchor);
+  if(c[key]===dy)return;
+  c[key]=dy;
   ctx.drawImage(img,x,dy,w,c.height-dy,x,0,w,c.height-dy);
  }
- draw(0,cut,leftAnchor);draw(cut,c.width-cut,mainAnchor);
+ draw(0,cut,leftAnchor,"leftDy");draw(cut,c.width-cut,mainAnchor,"mainDy");
 }
 async function receiveSlideFrame(m){
  const s=panelSlide;
@@ -117,6 +119,7 @@ async function receiveSlideFrame(m){
    s.narrow=narrow;
    s.canvas=document.createElement("canvas");
    s.canvas.width=narrow.naturalWidth;s.canvas.height=narrow.naturalHeight;
+   s.visibleHeight=slideLayer.clientHeight;
    s.canvas.style.cssText="display:block;width:100%;height:auto;pointer-events:none";
    paintSlide(s,s.base+s.from+1);
    slideLayer.replaceChildren(s.canvas);
@@ -156,6 +159,7 @@ function advancePanel(now){
  const t=Math.min(1,s.elapsed/s.duration);
  const progress=t*t*(3-2*t);
  const x=s.from+(s.to-s.from)*progress;
+ s.inset=s.width-x;
  s.drawer.style.transform='translateX('+x+'px)';
  if(s.preview){
   paintSlide(s,s.base+x+1);
@@ -166,7 +170,7 @@ function movePanel(name){
  const drawer=$("#panel");
  const visible=drawer.hidden?0:innerWidth-drawer.getBoundingClientRect().left;
  if(name){drawer.dataset.page=name;drawer.hidden=false}
- const reuse=panelSlide?.preview && panelSlide.site===tab.id;
+ const reuse=!p.overlayMenu && panelSlide?.preview && panelSlide.site===tab.id;
  if(!reuse)releaseSlide();
  if(!animateUI()){releaseSlide();drawer.style.transform="";drawer.hidden=!name;return}
  const width=drawer.getBoundingClientRect().width;
@@ -179,14 +183,16 @@ function movePanel(name){
  }
  drawer.style.transform='translateX('+from+'px)';
  const site=tab.url?tab.id:null;
+ const capture=!!site&&!p.overlayMenu;
  const base=innerWidth-width-$("header").getBoundingClientRect().left;
  panelSlide={drawer,from,to,elapsed:0,last:performance.now(),id:++slideSerial,site,
-  width,base,preview:!!reuse,waiting:!!site&&!reuse,preparing:reuse&&!panelSlide.narrow,
+  width,base,capture,preview:!!reuse,waiting:capture&&!reuse,preparing:reuse&&!panelSlide.narrow,
+  visibleHeight:reuse?panelSlide.visibleHeight:0,
   narrow:reuse?panelSlide.narrow:null,canvas:reuse?panelSlide.canvas:null,
   anchors:reuse?panelSlide.anchors:null,startImage:reuse?panelSlide.startImage:null,
   duration:Math.max(120,(name?420:380)*Math.abs(to-from)/width)};
  if(reuse)send("slideStart",[slideSerial,site,Math.round(width-to)]);
- else if(site)send("slideCapture",[slideSerial,site]);
+ else if(capture)send("slideCapture",[slideSerial,site]);
  layout();
 }
 let clockJob,clockSignature="";

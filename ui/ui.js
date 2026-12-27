@@ -45,7 +45,7 @@ const defaults={
  widget:"time",clockSkin:"theme",clockAnim:"rise",focusMinutes:25,note:"",zone:"Europe/Moscow",tileForm:"soft",
  clockType:"glass",clockSize:100,clockAlpha:52,clockDate:true,seconds:false,
  tileSize:56,labels:false,logo:true,opacity:60,glow:55,align:"center",shape:"soft",font:"manrope",hour12:false,eco:false,
- remember:true,restore:false,askDownload:true,sleep:5,bookmarks:[],
+ remember:true,restore:false,askDownload:true,overlayMenu:false,sleep:5,bookmarks:[],
  tiles:[["YouTube","https://www.youtube.com/"],["VK","https://vk.com/"],["Telegram","https://web.telegram.org/"],["GitHub","https://github.com/"],["Яндекс","https://ya.ru/"]].map(([title,url])=>({title,url}))
 };
 let p=structuredClone(defaults), state={}, tab={}, visits=[], panel="", timer, dragId, prevId, editing=-1, wallpaper=false;
@@ -78,11 +78,15 @@ function layout(){
  layoutFrame=requestAnimationFrame(now=>{
   layoutFrame=0;
   advancePanel(now);
-  const drawer=$("#panel").getBoundingClientRect();
+  if(panelSlide?.preview){layout();return}
+  const drawer=$("#panel");
   const sliding=!!panelSlide;
-  const dims=[Math.round($("header").getBoundingClientRect().left),$("header").offsetHeight,
-   drawer.width?Math.max(0,Math.round(innerWidth-drawer.left)):0,sliding];
-  if(!panelSlide?.preview&&String(dims)!==lastLayout){lastLayout=String(dims);send("layout",dims)}
+  const header=$("header");
+  const inset=panelSlide?.inset??(drawer.hidden?0:innerWidth-drawer.getBoundingClientRect().left);
+  const dims=[Math.round(header.getBoundingClientRect().left),header.offsetHeight,
+   Math.max(0,Math.round(inset)),sliding,p.overlayMenu];
+  const key=dims.join();
+  if(key!==lastLayout){lastLayout=key;send("layout",dims)}
   if(sliding||(tab.url&&performance.now()<layoutUntil))layout();
  });
 }
@@ -149,7 +153,7 @@ function redraw(){
  const ids=new Set(state.tabs.map(t=>t.id));
  for(const b of [...list.children])if(!ids.has(+b.dataset.id))b.remove();
  for(const [i,t] of state.tabs.entries()){
-  let b=$("#tab"+t.id);
+  let b=document.getElementById("tab"+t.id);
   if(!b){
    b=document.createElement("div");b.id="tab"+t.id;b.dataset.id=t.id;b.className="tab new";b.draggable=true;
    b.onanimationend=()=>b.classList.remove("new");
@@ -167,14 +171,18 @@ function redraw(){
    };
   }
   if(b!==list.children[i])list.insertBefore(b,list.children[i]||null);
-  const title=t.title||host(t.url)||"Новая вкладка";
-  b.classList.toggle("selected",t.id===state.id);
-  b.setAttribute("aria-selected",t.id===state.id);
-  b.classList.toggle("dormant",t.parked||t.asleep);
+  const selected=t.id===state.id;
+  if(b.isSelected!==selected){
+   b.isSelected=selected;
+   b.classList.toggle("selected",selected);
+   b.setAttribute("aria-selected",selected);
+  }
   const cached=b.snapshot;
   if(cached && cached.title===t.title && cached.url===t.url && cached.asleep===t.asleep && cached.parked===t.parked && cached.keep===t.keep &&
      cached.muted===t.muted && cached.audio===t.audio && cached.busy===t.busy && b.favicon===icons.get(t.id))continue;
   b.snapshot=t;b.favicon=icons.get(t.id);
+  const title=t.title||host(t.url)||"Новая вкладка";
+  b.classList.toggle("dormant",t.parked||t.asleep);
   const hint=title+(t.parked?" · Выгружена":t.asleep?" · Спит":t.keep?" · Оставлена в памяти":"")+"\nДвойной щелчок — закрыть";
   b.setAttribute("aria-label",title);
   if(b.title!==hint)b.title=hint;
@@ -249,6 +257,8 @@ function render(){
    toggle("restore","Открывать прошлые вкладки")+toggle("welcome","Приветствие при запуске")+menu("theme","palette","Оформление")+menu("addPin","plus","Сайт на боковую панель")+menu("shield","guard","Блокировка рекламы")+
    '<h3>Производительность</h3>'+toggle("eco","Лёгкий интерфейс")+'<div class="muted">Убирает размытие, свечение и анимации. Сохранённые настройки остаются на месте.</div>'+select("sleep","Сон вкладок",{0:"Никогда",1:"Через 1 мин",5:"Через 5 мин",15:"Через 15 мин",30:"Через 30 мин"})+
    '<div id="memoryControls"></div>'+toggle("motion","Анимации")+
+   toggle("overlayMenu","Упрощённое масштабирование")+
+   '<div class="muted">Меню открывается поверх сайта. Размер страницы и масштаб остаются прежними.</div>'+
    '<h3>Загрузки</h3>'+folderSetting()+
    '<h3>Данные на этом ПК</h3>'+toggle("remember","Запоминать историю Клевера")+
    '<button class="secondary" data-go="clear">Очистить данные сайтов</button><h3>Быстрые ссылки</h3>'+
@@ -271,6 +281,7 @@ content.oninput=e=>{
  if(e.target.dataset.edge){editOutline(e.target);return}
  const el=e.target,k=el.dataset.key;if(!k)return;
  p[k]=el.type==="checkbox"?el.checked:(el.type==="range"||k==="sleep"||k==="limit")?+el.value:el.value;
+ if(k==="overlayMenu"){finishSlide();save();layout();return}
  if(k==="askDownload"){save();return}
  if(k==="limit"||k==="sleep")refreshMemoryControls();
  if(k==="linkPalette"&&p.linkPalette){

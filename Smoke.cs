@@ -557,6 +557,36 @@ sealed partial class Browser
             await Wait(()=>!slidingPanel && right>0 && site.Width<wide && site.Region==null);
             await Js("show('')");
             await Wait(()=>!slidingPanel && right==0 && site.Width==wide && site.Region==null);
+            const string switchOverlay="document.querySelector('[data-key=overlayMenu]').click()";
+            await Js("show('settings')");
+            await Wait(()=>!slidingPanel && right>0 && slideOwner==null);
+            await Js(switchOverlay);
+            await Wait(()=>prefs.On("overlayMenu") && overlayInset>0 && site.Region!=null && site.Width==wide);
+            await Task.Delay(150);
+            int captures=slideGeneration,changes=0;
+            void CountChanges(object? sender,EventArgs e)=>changes++;
+            site.SizeChanged+=CountChanges;
+            site.ZoomFactorChanged+=CountChanges;
+            await Js("show('')");
+            await Wait(()=>!slidingPanel && overlayInset==0 && site.Region==null);
+            await Js("show('menu')");
+            await Wait(()=>!slidingPanel && overlayInset>0 && site.Region!=null);
+            if(site.Region!.IsVisible(site.Width-1,10) || !site.Region.IsVisible(1,10))
+                throw new Exception("Incorrect overlay bounds");
+            await Js("show('settings')");
+            await Wait(()=>!slidingPanel && overlayInset>0);
+            await Task.Delay(150);
+            site.SizeChanged-=CountChanges;
+            site.ZoomFactorChanged-=CountChanges;
+            if(changes!=0 || captures!=slideGeneration || site.Width!=wide ||
+               Math.Abs(site.ZoomFactor-initialZoom)>.0001 ||
+               await Js("document.querySelector('[data-key=overlayMenu]').checked")!="true")
+                throw new Exception("Overlay changed the live viewport");
+            log.Add("Overlay: no captures, resizes or zoom changes");
+            await Js(switchOverlay);
+            await Wait(()=>!prefs.On("overlayMenu") && right>0 && site.Region==null && site.Width<wide);
+            await Js("show('')");
+            await Wait(()=>!slidingPanel && right==0 && site.Width==wide && slideOwner==null);
             if (Environment.GetCommandLineArgs().Contains("--test-audio"))
             {
                 var mediaTab = selected;

@@ -23,6 +23,7 @@ sealed partial class Browser : Form
     Tab selected = null!;
     int next, top = 92, left = 56, right;
     bool slidingPanel;
+    int overlayInset;
     bool ready, exiting, full;
     FormWindowState previous;
     Rectangle beforeFull;
@@ -266,6 +267,7 @@ sealed partial class Browser : Form
                 {
                     slideOwner=site;
                     site.SendToBack();
+                    overlayInset=0;
                     right=arg[2].GetInt32();
                     slidingPanel=true;
                     Place();
@@ -277,7 +279,11 @@ sealed partial class Browser : Form
                 Send(new { slideRestored=arg.GetInt32() });
                 break;
             case "layout":
-                left = arg[0].GetInt32(); top = arg[1].GetInt32(); right = arg[2].GetInt32();
+                left = arg[0].GetInt32(); top = arg[1].GetInt32();
+                int inset=arg[2].GetInt32();
+                bool overlay=arg[4].GetBoolean();
+                right=overlay?0:inset;
+                overlayInset=overlay?inset:0;
                 slidingPanel = arg[3].GetBoolean();
                 if(!placing)Place(); break;
             case "options":
@@ -509,13 +515,24 @@ sealed partial class Browser : Form
         if (!full) rect = Rectangle.FromLTRB(rect.Left + Px(left), rect.Top + Px(top),
             Math.Max(rect.Left + Px(left + 1), rect.Right - Px(right)), rect.Bottom);
         if (selected?.View is { } view){
+            // The shell sits behind the native site window. Reveal only the menu
+            // strip without changing the site's viewport, zoom or scroll position.
+            if(!full && overlayInset>0){
+                var clip=new Size(Math.Max(1,rect.Width-Px(overlayInset)),rect.Height);
+                if(view.Region==null || selected.MenuClip!=clip){
+                    view.Region=new Region(new Rectangle(Point.Empty,clip));
+                    selected.MenuClip=clip;
+                }
+            }
+            else if(view.Region!=null)view.Region=null;
+            if(view.Bounds==rect && right==0 && selected.PanelScale==1)return;
             ApplyPanelZoom(selected,view);
             if(view.Bounds==rect)return;
             // WebView2 resizing can pump messages. Reconcile any newer bounds after it returns.
-            var applied=(left,top,right,slidingPanel);
+            var applied=(left,top,right,slidingPanel,overlayInset);
             placing=true;
             try{view.Bounds=rect;}finally{placing=false;}
-            if(applied!=(left,top,right,slidingPanel)&&!exiting)BeginInvoke(Place);
+            if(applied!=(left,top,right,slidingPanel,overlayInset)&&!exiting)BeginInvoke(Place);
         }
     }
 
