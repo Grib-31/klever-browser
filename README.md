@@ -8,7 +8,7 @@
 
 **Автор доработок:** [Grib-31](https://github.com/Grib-31). Эта сборка от 28 декабря 2026 года является независимой доработанной версией оригинального Клевера, а не официальным релизом dlsi.
 
-**Klever.exe · Windows x64**　·　**Klever-source.zip · исходный код**
+**[⬇ Скачать Klever.exe для Windows x64](https://github.com/Grib-31/klever-browser/releases/download/v1.0.0-grib.3/Klever.exe)**　·　**[Исходный код · ZIP](https://github.com/Grib-31/klever-browser/releases/download/v1.0.0-grib.3/Klever-source.zip)**
 
 [Первый запуск](#download) · [Посмотреть темы](#gallery) · [Настроить браузер](docs/GUIDE.md) · [Собрать из исходников](docs/BUILD.md)
 
@@ -19,14 +19,14 @@
 <a id="download"></a>
 ## Скачать и запустить
 
-Файлы финального комплекта перечислены ниже. Готовые сборки Grib-31 доступны в [Releases приватного репозитория](https://github.com/Grib-31/klever-browser/releases) после входа в GitHub.
+Файлы финального комплекта перечислены ниже. Клевер доступен публично. [Финальный выпуск Grib-31](https://github.com/Grib-31/klever-browser/releases/tag/v1.0.0-grib.3) можно скачать без входа в GitHub.
 
 | Файл | Для кого |
 | --- | --- |
-| **Klever.exe** | Хочу пользоваться браузером. Сохраните файл в удобную папку и откройте двойным щелчком. |
-| **Klever-source.zip** | Хочу посмотреть код или изменить браузер. Распакуйте архив и откройте [инструкцию по сборке](docs/BUILD.md). |
-| **Klever-final.bundle** | Полная история Git для восстановления проекта и продолжения разработки. |
-| **SHA256SUMS.txt** | Контрольные суммы файлов этого комплекта. |
+| **[Klever.exe](https://github.com/Grib-31/klever-browser/releases/download/v1.0.0-grib.3/Klever.exe)** | Хочу пользоваться браузером. Сохраните файл в удобную папку и откройте двойным щелчком. |
+| **[Klever-source.zip](https://github.com/Grib-31/klever-browser/releases/download/v1.0.0-grib.3/Klever-source.zip)** | Хочу посмотреть код или изменить браузер. Распакуйте архив и откройте [инструкцию по сборке](docs/BUILD.md). |
+| **[Klever-final.bundle](https://github.com/Grib-31/klever-browser/releases/download/v1.0.0-grib.3/Klever-final.bundle)** | Полная история Git для восстановления проекта и продолжения разработки. |
+| **[SHA256SUMS.txt](https://github.com/Grib-31/klever-browser/releases/download/v1.0.0-grib.3/SHA256SUMS.txt)** | Контрольные суммы файлов этого комплекта. |
 
 Для запуска нужен компьютер с Windows 10 или 11 на процессоре x64. Устанавливать .NET отдельно не нужно. Если в Windows отсутствует [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section), Клевер предложит скачать установщик Microsoft. Установите компонент и снова откройте браузер.
 
