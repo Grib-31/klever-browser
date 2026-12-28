@@ -212,7 +212,8 @@ function redraw(){
  }
  for(const id of icons.keys())if(!ids.has(id))icons.delete(id);
  if(document.activeElement!==address&&address.value!==tab.url)address.value=tab.url;
- const statusIcon=tab.private?"private":tab.url?(tab.url.startsWith("https:")?"lock":"globe"):"search";
+ // The URI scheme alone does not establish a valid TLS connection.
+ const statusIcon=tab.private?"private":tab.url?"globe":"search";
  if($("#status").glyph!==statusIcon){$("#status").innerHTML=icon(statusIcon);$("#status").glyph=statusIcon}
  $("#status").title=tab.private?"Инкогнито · отдельный сеанс":tab.url?host(tab.url):"Поиск";
  const privatePaletteChanged=document.body.classList.contains("incognito")!==!!tab.private;

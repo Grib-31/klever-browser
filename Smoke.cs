@@ -190,6 +190,13 @@ sealed partial class Browser
             await Js("p.engine=window.externalTestEngine;appearance()");
             if (await Js("p.engine") != previousEngine) throw new Exception("Restore search engine");
             log.Add("Default browser registration, external link IPC and search engine OK");
+            if (await Js("""
+                ['ftp://example.com/file','file:///C:/test file.txt','javascript:alert(1)','mailto:user@example.com'].every(u=>urlOf(u,true)===''&&urlOf(u)==='') &&
+                urlOf('example.com:8080',true)==='https://example.com:8080/' &&
+                urlOf('localhost:8080',true)==='http://localhost:8080/' &&
+                urlOf('https://example.com/path',true)==='https://example.com/path'
+                """) != "true") throw new Exception("URL scheme validation");
+            log.Add("Unsupported URL schemes rejected; HTTP/HTTPS and host ports OK");
             // InPrivate isolation: use local synthetic pages rather than a real search service.
             var beforePrivate = selected;
             var previousClosed = closed.Reverse().ToArray();
@@ -198,6 +205,8 @@ sealed partial class Browser
             var normalPrivacy = selected;
             await Wait(()=>!normalPrivacy.Busy && normalPrivacy.View?.CoreWebView2 != null);
             var normalPage = normalPrivacy.View!.CoreWebView2;
+            if (await Js("document.querySelector('#status').glyph==='globe'") != "true")
+                throw new Exception("HTTPS scheme must not imply verified TLS");
             if(await normalPage.ExecuteScriptAsync("document.cookie='kleverNormal=normal; path=/';localStorage.setItem('kleverNormal','normal');document.cookie.includes('kleverNormal=normal')")!="true")
                 throw new Exception("Normal test cookie");
             await Js("window.normalPalette=['--a','--b'].map(k=>document.documentElement.style.getPropertyValue(k));show('menu');document.querySelector('[data-go=newPrivate]').click()");
@@ -332,6 +341,21 @@ sealed partial class Browser
                 throw new Exception("Quick-link settings");
             if(await Js("getComputedStyle(document.querySelector('#shortcuts .tile span')).textShadow==='none'")!="true")
                 throw new Exception("Card tile caption shadow");
+            var tileWindowState = WindowState;
+            var tileWindowSize = Size;
+            try
+            {
+                WindowState = FormWindowState.Normal;
+                Size = new Size(980, Math.Min(Screen.FromControl(this).WorkingArea.Height, 740));
+                await Task.Delay(350);
+                if (await Js("""
+                    (()=>{const b=document.querySelector('#shortcuts .tile'),i=b.querySelector('i');
+                    return innerWidth<=1040 && !document.querySelector('aside').hidden &&
+                        i.offsetWidth===b.offsetWidth && i.offsetHeight===b.offsetHeight && i.offsetWidth>42;})()
+                    """) != "true") throw new Exception("Narrow quick-link card dimensions");
+            }
+            finally { Size = tileWindowSize; WindowState = tileWindowState; }
+            await Task.Delay(300);
             await Js("""
                 setTileOption("tileBoard","auto");
                 setTileOption("tileGap","10");
