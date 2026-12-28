@@ -57,6 +57,13 @@ const host=url=>{try{return new URL(url).hostname}catch{return ""}};
 function urlOf(s,only=false){
  s=s.trim();
  if(!s)return "";
+ // Do not turn explicit unsupported URI schemes into fake HTTPS hosts.
+ const scheme=/^[a-z][a-z0-9+.-]*:/i.test(s);
+ const hostPort=/^(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+):\d+(?:[/?#]|$)/i.test(s);
+ if(scheme&&!/^https?:\/\//i.test(s)&&!hostPort&&!/^[a-z][a-z0-9+.-]*:\s/i.test(s)){
+  if(!only)toast("Поддерживаются только ссылки HTTP и HTTPS");
+  return "";
+ }
  if(!/\s/.test(s)&&(/^(https?:\/\/|localhost\b|\[::1\])/i.test(s)||s.split('/')[0].includes('.')||only)){
   try{
    const url=new URL(/^https?:\/\//i.test(s)?s:(/^(localhost|127\.|\[::1\])/i.test(s)?"http://":"https://")+s);
