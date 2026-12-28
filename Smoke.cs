@@ -296,6 +296,9 @@ sealed partial class Browser
                 await freshPrivate.View!.CoreWebView2.ExecuteScriptAsync("!document.cookie.includes('kleverPrivate=') && localStorage.getItem('kleverPrivate')===null")!="true")
                 throw new Exception("Private data survived last tab close");
             CloseTab(freshPrivate);
+            if (!await firstPrivate.PrivateSession!.Cleanup || Directory.Exists(firstPrivate.PrivateSession.Folder) ||
+                !await freshPrivate.PrivateSession!.Cleanup || Directory.Exists(freshPrivate.PrivateSession.Folder))
+                throw new Exception("Private session directory cleanup");
             await Wait(()=>!syncQueued);
             if(await Js("!document.body.classList.contains('incognito') && JSON.stringify(['--a','--b'].map(k=>document.documentElement.style.getPropertyValue(k)))===JSON.stringify(window.normalPalette)")!="true")
                 throw new Exception("Ordinary palette did not restore");
@@ -876,6 +879,10 @@ sealed partial class Browser
                 await page.ExecuteScriptAsync("ctx.close()");
                 log.Add("WebView2 audio playback started and stopped OK");
             }
+            // Leave a real private controller open to exercise graceful whole-window shutdown.
+            NewTab("https://perf.test/incognito-shutdown", incognito: true);
+            await Wait(()=>!selected.Busy && selected.View?.CoreWebView2 != null);
+            if (!Directory.Exists(selected.PrivateSession!.Folder)) throw new Exception("Missing private shutdown profile");
             log.Add("PASS");
         }
         catch (Exception ex) { log.Add(ex.ToString()); Environment.ExitCode = 1; }

@@ -78,6 +78,7 @@ sealed partial class Browser : Form
         titleTimer.Tick += (_, _) => { titleTimer.Stop(); Sync(); };
         sleeper.Tick += async (_, _) => await SleepTabs();
         FormClosing += (_, e) => {
+            if (exiting) { e.Cancel = !shutdownComplete; return; }
             if (!test && (tabs.Any(t => t.Audio) || downloads.Count > 0 || privateDownloads.Count > 0) &&
                 MessageBox.Show(this, downloads.Count > 0 || privateDownloads.Count > 0 ? "Есть незавершённые загрузки. Прервать их и выйти?" : "Вкладка воспроизводит звук. Выйти из браузера?", "Клевер",
                     MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
@@ -85,6 +86,18 @@ sealed partial class Browser : Form
             if(privateSession is { } session) EndPrivateSession(session);
             sleeper.Stop();
             if (ready) Save();
+            foreach (var t in tabs.Where(t => t.IsPrivate))
+            {
+                t.View?.Dispose();
+                t.View = null;
+            }
+            if (privateCleanupTasks.Any(t => !t.IsCompletedSuccessfully || !t.Result))
+            {
+                e.Cancel = true;
+                Enabled = false;
+                _ = FinishPrivateShutdown();
+            }
+            else shutdownComplete = true;
         };
         FormClosed += (_, _) => { sleeper.Dispose(); writer.Dispose(); titleTimer.Dispose(); downloadTimer.Dispose(); };
     }
