@@ -255,6 +255,17 @@ sealed partial class Browser
                 urlOf('localhost documentation')===engines[p.engine]+encodeURIComponent('localhost documentation')
                 """) != "true") throw new Exception("URL scheme validation");
             log.Add("Unsupported/invalid URL schemes and credentials rejected without search fallback; search and valid URLs OK");
+            if (await Js("""
+                urlOf('[fd00::1]:8080/private?token=SYNTHETIC')==='https://[fd00::1]:8080/private?token=SYNTHETIC' &&
+                urlOf('[::1]:8080')==='http://[::1]:8080/' &&
+                urlOf('[2001:db8::1]/path',true)==='https://[2001:db8::1]/path' &&
+                urlOf('http://[fd00::1]:8080/path')==='http://[fd00::1]:8080/path' &&
+                ['[fd00::1]:99999/private?token=SYNTHETIC','[2001:db8::1/private','[fd00::gg]/private',
+                 '[fd00::1]/private path','2001:db8::1/private?token=SYNTHETIC','::1','2001:db8:0:0:0:0:0:1'].every(u=>urlOf(u)===''&&urlOf(u,true)==='') &&
+                urlOf('IPv6 address')===engines[p.engine]+encodeURIComponent('IPv6 address') &&
+                urlOf('13:40:00')===engines[p.engine]+encodeURIComponent('13:40:00')
+                """) != "true") throw new Exception("IPv6 URL must not become a search query");
+            log.Add("IPv6 URLs navigate directly or reject; no fallback to search");
             // A late creation must still be cleaned after the old five-second deadline.
             var delayedFolder = Path.Combine(Path.GetTempPath(), "Klever-InPrivate-" + Guid.NewGuid().ToString("N"));
             var creation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
