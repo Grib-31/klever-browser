@@ -57,13 +57,17 @@ sealed partial class Browser
 {
     readonly Queue<string> externalLinks = new();
 
-    internal void AcceptExternalUrl(string url)
+    internal bool AcceptExternalUrl(string url)
     {
-        if (exiting || ExternalLinks.Parse(url) is not { } valid) return;
+        if (exiting || ExternalLinks.Parse(url) is not { } valid) return false;
+        if (ready)
+        {
+            ShowExisting();
+            if (exiting) return false;
+        }
         externalLinks.Enqueue(valid);
-        if (!ready) return;
-        ShowExisting();
-        DrainExternalUrls();
+        if (ready) DrainExternalUrls();
+        return true;
     }
 
     void DrainExternalUrls(bool coldStart = false)

@@ -190,8 +190,18 @@ sealed partial class Browser
             var previousEngine = await Js("p.engine");
             await Js("window.externalTestEngine=p.engine;p.engine='DuckDuckGo';appearance()");
             if (ExternalLinks.Parse("javascript:alert(1)") != null || ExternalLinks.Parse("https://user@perf.test/") != null ||
-                ExternalLinks.Parse("file:///C:/test.html") != null || ExternalLinks.Parse(external) != external)
+                ExternalLinks.Parse("file:///C:/test.html") != null ||
+                ExternalLinks.Parse("https://perf.test/" + new string('я', 6000)) != null || ExternalLinks.Parse(external) != external)
                 throw new Exception("External link validation");
+            // Simulate the asynchronous private shutdown interval without closing the test window.
+            var beforeReject = tabs.Count;
+            exiting = true;
+            bool rejected;
+            try { rejected = !await ExternalLinks.SendAsync(ExternalLinks.PipeName(@"Local\Klever_Desktop_test"), external); }
+            finally { exiting = false; }
+            if (!rejected || tabs.Count != beforeReject || externalLinks.Count != 0)
+                throw new Exception("IPC acknowledged a link while exiting");
+            log.Add("Closing browser rejects external link over IPC");
             NewTab(incognito: true);
             var privateBeforeExternal = selected;
             if (!await ExternalLinks.SendAsync(ExternalLinks.PipeName(@"Local\Klever_Desktop_test"), external))
