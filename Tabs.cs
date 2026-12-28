@@ -101,7 +101,12 @@ sealed partial class Browser
         Sync();
         if (t.View != null)
         {
-            if (t.View.CoreWebView2 is { } core) { core.Resume(); core.Navigate(url); t.View.Focus(); }
+            if (t.View.CoreWebView2 is { } core)
+            {
+                core.Resume();
+                core.Navigate(url);
+                if (selected == t && t.View is { IsDisposed: false } current) current.Focus();
+            }
             return;
         }
         var view = new WebView2 { DefaultBackgroundColor = BackColor, Visible = false };

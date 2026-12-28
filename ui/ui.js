@@ -1,6 +1,7 @@
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const send=(cmd,arg)=>chrome.webview.postMessage({cmd,arg});
+// Bind shell navigation to the tab shown when the user sent the command.
+const send=(cmd,arg)=>chrome.webview.postMessage({cmd,arg,tabId:tab?.id});
 const paths={
  game:"M9 6H15C19 5 20 7 21 12L22 17C22 20 19 20 17 18L15 16H9L7 18C5 20 2 20 2 17L3 12C4 7 5 5 9 6ZM6 11H10M8 9V13M15 12H15.2M18 10H18.2",
  check:"M4 13L9 18 20 6",

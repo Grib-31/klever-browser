@@ -181,8 +181,31 @@ sealed partial class Browser
                 await Js("p.engine==='DuckDuckGo'&&urlOf('test query').startsWith(engines.DuckDuckGo)") != "true")
                 throw new Exception("External URL or saved search engine");
             var externalTab = selected;
-            CloseTab(externalTab);
+            // Deliver commands exactly as a stale shell message from the old private tab,
+            // after the external link switched the native selection to a normal tab.
+            const string privateRace = "https://perf.test/incognito-race";
+            const string privateRaceNew = "https://perf.test/incognito-race-new";
+            Receive(System.Text.Json.JsonSerializer.SerializeToElement(new { cmd = "open", arg = privateRace, tabId = privateBeforeExternal.Id }));
+            await Wait(() => !privateBeforeExternal.Busy && privateBeforeExternal.View?.CoreWebView2 != null);
+            if (selected != externalTab || externalTab.Url != external || privateBeforeExternal.Url != privateRace ||
+                !privateBeforeExternal.View!.CoreWebView2.Profile.IsInPrivateModeEnabled)
+                throw new Exception("Stale private navigation used the normal tab");
+            Receive(System.Text.Json.JsonSerializer.SerializeToElement(new { cmd = "newUrl", arg = privateRaceNew, tabId = privateBeforeExternal.Id }));
+            var privateRaceTab = selected;
+            await Wait(() => !privateRaceTab.Busy && privateRaceTab.View?.CoreWebView2 != null);
+            if (!privateRaceTab.IsPrivate || privateRaceTab.PrivateSession != privateBeforeExternal.PrivateSession ||
+                privateRaceTab.Url != privateRaceNew || prefs.history.Any(v => v.url == privateRace || v.url == privateRaceNew))
+                throw new Exception("Stale private new-tab navigation escaped the private session");
+            CloseTab(privateRaceTab);
             CloseTab(privateBeforeExternal);
+            SelectTab(externalTab);
+            int afterClose = tabs.Count;
+            Receive(System.Text.Json.JsonSerializer.SerializeToElement(new { cmd = "newUrl", arg = privateRaceNew, tabId = privateBeforeExternal.Id }));
+            Receive(System.Text.Json.JsonSerializer.SerializeToElement(new { cmd = "open", arg = privateRace, tabId = privateBeforeExternal.Id }));
+            Receive(System.Text.Json.JsonSerializer.SerializeToElement(new { cmd = "open", arg = privateRace }));
+            if (tabs.Count != afterClose || externalTab.Url != external)
+                throw new Exception("Missing or closed navigation source must be ignored");
+            CloseTab(externalTab);
             SelectTab(initial);
             closed.Clear(); foreach (var url in savedClosed) closed.Push(url);
             prefs.history.RemoveAll(v => v.url == external);
@@ -190,6 +213,7 @@ sealed partial class Browser
             await Js("p.engine=window.externalTestEngine;appearance()");
             if (await Js("p.engine") != previousEngine) throw new Exception("Restore search engine");
             log.Add("Default browser registration, external link IPC and search engine OK");
+            log.Add("Stale private navigation stays private; missing/closed source ignored");
             if (await Js("""
                 ['ftp://example.com/file','file:///C:/test file.txt','javascript:alert(1)','mailto:user@example.com'].every(u=>urlOf(u,true)===''&&urlOf(u)==='') &&
                 urlOf('example.com:8080',true)==='https://example.com:8080/' &&
