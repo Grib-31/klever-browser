@@ -160,6 +160,10 @@ sealed partial class Browser
                 if (associations != null) throw new Exception("Registration overwrote default selection");
             }
             finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(registryTest, false); }
+            if (await Js("show('settings');!!document.querySelector('[data-go=defaultBrowser]')") != "true")
+                throw new Exception("Default browser settings button");
+            await Preview("default-browser-settings");
+            await Js("show('')");
             var initial = selected;
             var savedClosed = closed.Reverse().ToArray();
             const string external = "https://perf.test/external?x=1&y=2#part";
