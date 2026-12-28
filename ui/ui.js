@@ -168,6 +168,7 @@ function activeButtons(){
  updateShield();
 }
 function redraw(){
+ const previousShieldDomain=host(tab?.url||"");
  tab=state.tabs.find(t=>t.id===state.id);
  if(panelSlide && panelSlide.site!==(tab.url?tab.id:null))finishSlide();
  const list=$("#tabs");
@@ -244,6 +245,7 @@ function redraw(){
  refreshEdges(true);
  if(panel==="settings")refreshMemoryControls();
  if(panel==="menu")render();
+ if(panel==="shield"&&host(tab.url)!==previousShieldDomain)renderShield();
 }
 $("#tabs").onwheel=e=>$("#tabs").scrollLeft+=e.deltaY;
 function bookmark(){
@@ -366,7 +368,7 @@ function action(cmd){
 document.onclick=e=>{
  const b=e.target.closest("button");if(!b)return;
  const d=b.dataset;
- if(d.shield){send("shield",d.shield);return}
+ if(d.shield){send("shield",{action:d.shield,domain:d.domain||""});return}
  if(d.pinmark!=null){const item=p.bookmarks[+d.pinmark];if(item)appendPin(item);return}
  if(d.pinpick!=null){const item=p.bookmarks[+d.pinpick];$("#pinTitle").value=item.title;$("#pinUrl").value=item.url;$("#pinUrl").preview();return}
  if(libraryClick(b))return;

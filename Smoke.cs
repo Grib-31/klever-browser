@@ -10,10 +10,11 @@ sealed partial class Browser
     void RegisterTestPage(CoreWebView2 page)
     {
         page.AddWebResourceRequestedFilter("https://perf.test/*", CoreWebView2WebResourceContext.All);
+        page.AddWebResourceRequestedFilter("https://shield-redirect.test/*", CoreWebView2WebResourceContext.All);
         page.AddWebResourceRequestedFilter("https://ads.doubleclick.net/klever-check*",CoreWebView2WebResourceContext.All);
         page.WebResourceRequested += (_, e) => {
             var uri = new Uri(e.Request.Uri);
-            if(uri.Host is not ("perf.test" or "ads.doubleclick.net"))return;
+            if(uri.Host is not ("perf.test" or "shield-redirect.test" or "ads.doubleclick.net"))return;
             string path = uri.AbsolutePath;
             if(path is "/klever-check" or "/ads/ads.js" or "/article.txt"){
                 e.Response=engine.CreateWebResourceResponse(new MemoryStream("ok"u8.ToArray()),200,"OK",
@@ -51,10 +52,29 @@ sealed partial class Browser
             if(result!=expected)throw new Exception("Unexpected shield state: "+result);
         }
         await Probe("[true,false,false,true]");
-        await ConfigureShield(System.Text.Json.JsonSerializer.SerializeToElement("site"));
+        var oldExceptions = prefs.allowedSites.ToArray();
+        await shell.CoreWebView2.ExecuteScriptAsync("show('shield')");
+        if (await shell.CoreWebView2.ExecuteScriptAsync("document.querySelector('[data-shield=site]')?.dataset.domain") != "\"perf.test\"")
+            throw new Exception("Shield initially displays wrong domain");
+        Navigate(target, "https://shield-redirect.test/shield");
+        for (int i = 0; i < 100 && (target.Busy || syncQueued ||
+            await shell.CoreWebView2.ExecuteScriptAsync("document.querySelector('[data-shield=site]')?.dataset.domain") != "\"shield-redirect.test\""); i++)
+            await Task.Delay(50);
+        if (await shell.CoreWebView2.ExecuteScriptAsync("document.querySelector('[data-shield=site]')?.dataset.domain") != "\"shield-redirect.test\"")
+            throw new Exception("Shield panel failed to refresh after domain change");
+        Receive(System.Text.Json.JsonSerializer.SerializeToElement(new {
+            cmd = "shield", tabId = target.Id, arg = new { action = "site", domain = "perf.test" }
+        }));
+        if (installing || !prefs.allowedSites.SequenceEqual(oldExceptions))
+            throw new Exception("Stale shield command changed a different domain");
+        await shell.CoreWebView2.ExecuteScriptAsync("show('')");
+        Navigate(target, "https://perf.test/shield");
+        for (int i = 0; i < 100 && target.Busy; i++) await Task.Delay(50);
+        await ConfigureShield("site", target, "perf.test");
+        log.Add("Shield panel updates domain and rejects stale exception command");
         target.Busy=true;target.View!.Reload();
         await Probe("[false,true,true,true]");
-        await ConfigureShield(System.Text.Json.JsonSerializer.SerializeToElement("reset"));
+        await ConfigureShield("reset", target);
         target.Busy=true;target.View.Reload();
         await Probe("[true,false,false,true]");
         CloseTab(target);

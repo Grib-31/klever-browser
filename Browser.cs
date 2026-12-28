@@ -270,7 +270,13 @@ sealed partial class Browser : Form
             case "welcome": ShowGreeting(true);break;
             case "defaultBrowser": ChooseDefaultBrowser();break;
             case "painted": StartupLog("page painted");cover?.Ready();break;
-            case "shield":if(selected.IsPrivate) Notify("Фильтр рекламы недоступен в приватном профиле");else if(startupFilter.Task.IsCompleted)_ = ConfigureShield(arg.Clone());break;
+            case "shield":
+                if (MessageTab(msg) is Tab shieldTab && arg.ValueKind == JsonValueKind.Object &&
+                    arg.TryGetProperty("action", out var shieldAction) && shieldAction.ValueKind == JsonValueKind.String &&
+                    arg.TryGetProperty("domain", out var shieldDomain) && shieldDomain.ValueKind == JsonValueKind.String &&
+                    startupFilter.Task.IsCompleted)
+                    _ = ConfigureShield(shieldAction.GetString()!, shieldTab, shieldDomain.GetString()!);
+                break;
             case "marked" when test:
                 if (arg.GetInt32() == selected.Id) tabRendered?.TrySetResult(selected.Id);
                 break;
