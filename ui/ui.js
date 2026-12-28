@@ -60,6 +60,16 @@ function urlOf(s,only=false){
  if(!s)return "";
  const httpScheme=/^https?\s*:/i.test(s);
  const webPrefix=/^https?:\/\//i.test(s);
+ // IPv6 literals are addresses even without a scheme. Do not search their
+ // private paths/query strings if the address is malformed.
+ const bracketedIPv6=/^\[[0-9a-f]*:/i.test(s);
+ const firstPart=s.split(/[/?#\s]/,1)[0];
+ const bareIPv6=/^(?:[0-9a-f]{0,4}:){2}/i.test(firstPart)&&
+  (firstPart.includes("::")||(firstPart.match(/:/g)||[]).length>=7);
+ if(bareIPv6){
+  if(!only)toast("Введите адрес IPv6 в квадратных скобках");
+  return "";
+ }
  const scheme=/^[a-z][a-z0-9+.-]*:/i.test(s);
  const hostPort=/^(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+):\d+(?:[/?#]|$)/i.test(s);
  const searchPhrase=/^[a-z][a-z0-9+.-]*:\s/i.test(s);
@@ -70,7 +80,7 @@ function urlOf(s,only=false){
  const noSpace=!/\s/.test(s);
  // Never send an explicit or URL-shaped address that failed validation to a search engine:
  // it can contain a password, token or private path.
- const addressLike=only||httpScheme||/^(?:(?:localhost|\[::1\])(?=[:/?#]|$)|\/\/)/i.test(s)||
+ const addressLike=only||httpScheme||bracketedIPv6||/^(?:localhost(?=[:/?#]|$)|\/\/)/i.test(s)||
   (noSpace&&s.split('/')[0].includes('.'))||/^[^\s/]+\.[^\s/]+[/?#]/.test(s);
  if(addressLike){
   if(noSpace&&(!httpScheme||webPrefix)&&!s.startsWith("//")){
