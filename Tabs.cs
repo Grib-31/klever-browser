@@ -59,6 +59,7 @@ sealed partial class Browser
         {
             Place();
             if (t.Asleep) { t.View.CoreWebView2?.Resume(); t.Asleep = false; }
+            RefreshPipIfPending(t);
             t.View.Show(); t.View.BringToFront(); cover?.BringToFront(); t.View.Focus();
         }
         else if (t.Url != "")

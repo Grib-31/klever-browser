@@ -5,16 +5,75 @@
         typeof HTMLVideoElement.prototype.requestPictureInPicture !== 'function') return;
 
     let host, button, notice, target, last, observer, pending = false, busy = false, errorTimer;
+    let enabled = false, revision = -1, wake = false, ownedVideo = null;
+    let idleTimer, fadeTimer, buttonHover = false, buttonFocus = false, shown = false;
+    const idleMs = 3000, fadeMs = 240;
     const label = 'Видео поверх окон';
     function style(element, properties) {
         for (const [key, value] of Object.entries(properties))
             element.style.setProperty(key, value, 'important');
     }
-    function hide() {
-        target = null;
-        observer?.disconnect();
-        if (host) style(host, { display: 'none' });
+    function clearTimers() {
+        clearTimeout(idleTimer);
+        clearTimeout(fadeTimer);
     }
+    function hide() {
+        clearTimers();
+        target = null;
+        shown = buttonHover = buttonFocus = false;
+        observer?.disconnect();
+        if (host) {
+            style(host, { display: 'none', opacity: '0' });
+            style(button, { 'pointer-events': 'none' });
+            button.tabIndex = -1;
+        }
+    }
+    function fade() {
+        if (!shown || buttonHover || buttonFocus) return;
+        shown = false;
+        style(host, { opacity: '0' });
+        // An invisible control must not intercept clicks on the actual player.
+        style(button, { 'pointer-events': 'none' });
+        button.tabIndex = -1;
+        fadeTimer = setTimeout(() => {
+            if (!shown) style(host, { display: 'none' });
+        }, fadeMs);
+    }
+    function resetIdle() {
+        clearTimeout(idleTimer);
+        if (shown && !buttonHover && !buttonFocus)
+            idleTimer = setTimeout(fade, idleMs);
+    }
+    function reveal() {
+        clearTimeout(fadeTimer);
+        shown = true;
+        style(host, { display: 'block', opacity: '1' });
+        style(button, { 'pointer-events': 'auto' });
+        button.tabIndex = 0;
+        resetIdle();
+    }
+    async function closeOwnedVideo() {
+        const video = ownedVideo;
+        ownedVideo = null;
+        if (video && document.pictureInPictureElement === video) {
+            try { await document.exitPictureInPicture(); } catch { }
+        }
+    }
+    // The host sends preference updates; this event is page-local
+    // and cannot trigger privileged host actions. Start off until configured.
+    window.addEventListener('klever:pip-preference', event => {
+        const value = event.detail;
+        if (!value || typeof value.enabled !== 'boolean' || !Number.isSafeInteger(value.revision) ||
+            value.revision < revision) return;
+        revision = value.revision;
+        if (value.enabled === enabled) return;
+        enabled = value.enabled;
+        if (!enabled) {
+            last = null;
+            hide();
+            void closeOwnedVideo();
+        }
+    });
     function updateLabel() {
         if (!button) return;
         const title = document.pictureInPictureElement === target && target ?
@@ -28,7 +87,8 @@
         style(host, {
             all: 'initial', position: 'fixed', display: 'none', 'z-index': '2147483647',
             width: '38px', height: '32px', 'pointer-events': 'none', margin: '0',
-            padding: '0', border: '0', 'box-sizing': 'border-box'
+            padding: '0', border: '0', 'box-sizing': 'border-box', opacity: '0',
+            transition: 'opacity 240ms ease'
         });
         // Isolate from site CSS; do not use innerHTML (some sites enforce Trusted Types).
         const root = host.attachShadow({ mode: 'closed' });
@@ -39,7 +99,7 @@
             'box-sizing': 'border-box', 'border-radius': '10px', cursor: 'pointer',
             color: '#f5f8fe', background: 'rgba(17,25,36,.94)',
             border: '1px solid rgba(255,255,255,.35)', 'box-shadow': '0 4px 16px #0007',
-            'pointer-events': 'auto', transition: 'background .16s, border-color .16s'
+            'pointer-events': 'none', transition: 'background .16s, border-color .16s'
         });
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 24 24');
@@ -56,8 +116,8 @@
         button.append(svg);
         notice = document.createElement('span');
         style(notice, {
-            display: 'none', position: 'absolute', top: '38px', left: '50%',
-            transform: 'translateX(-50%)', background: '#182331', color: '#fff',
+            display: 'none', position: 'absolute', top: '38px', right: '0',
+            background: '#182331', color: '#fff',
             border: '1px solid #ffffff36', 'border-radius': '8px',
             padding: '6px 9px', 'white-space': 'nowrap', font: '12px system-ui',
             'pointer-events': 'none'
@@ -67,23 +127,28 @@
             background: active ? '#243f38' : 'rgba(17,25,36,.94)',
             'border-color': active ? '#91ffab' : 'rgba(255,255,255,.35)'
         });
-        button.addEventListener('pointerenter', () => focusStyle(true));
-        button.addEventListener('pointerleave', () => focusStyle(false));
-        button.addEventListener('focus', () => focusStyle(true));
-        button.addEventListener('blur', () => focusStyle(false));
+        button.addEventListener('pointerenter', () => { buttonHover = true; focusStyle(true); resetIdle(); });
+        button.addEventListener('pointerleave', () => { buttonHover = false; focusStyle(buttonFocus); resetIdle(); });
+        button.addEventListener('focus', () => { buttonFocus = button.matches(':focus-visible'); focusStyle(true); resetIdle(); });
+        button.addEventListener('blur', () => { buttonFocus = false; focusStyle(buttonHover); resetIdle(); });
+        button.tabIndex = -1;
         for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick'])
             button.addEventListener(type, event => event.stopPropagation());
         button.addEventListener('click', async event => {
             event.preventDefault();
             event.stopPropagation();
             const video = target;
-            if (!event.isTrusted || busy || !eligible(video)) return;
+            if (!enabled || !shown || !event.isTrusted || busy || !eligible(video)) return;
             busy = true;
             try {
-                if (document.pictureInPictureElement === video)
+                if (document.pictureInPictureElement === video) {
                     await document.exitPictureInPicture();
-                else
+                    ownedVideo = null;
+                } else {
                     await video.requestPictureInPicture();
+                    ownedVideo = video;
+                    if (!enabled) await closeOwnedVideo();
+                }
             } catch {
                 notice.textContent = 'Видео не поддерживает вынос';
                 style(notice, { display: 'block' });
@@ -108,7 +173,9 @@
     }
     function refresh() {
         pending = false;
-        if (!last || document.hidden || document.fullscreenElement ||
+        const moved = wake;
+        wake = false;
+        if (!enabled || !last || document.hidden || document.fullscreenElement ||
             !document.pictureInPictureEnabled || !document.documentElement) { hide(); return; }
         const { x, y } = last;
         const stack = document.elementsFromPoint(x, y);
@@ -119,11 +186,17 @@
             const inside = element.shadowRoot.elementsFromPoint?.(x, y) || [];
             stack.unshift(...inside.filter(node => node !== element));
         }
-        if (host && stack.includes(host) && eligible(target)) return;
         let video = null, rect = null;
+        if (host && stack.includes(host) && eligible(target)) {
+            const r = visibleRect(target);
+            if (r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+                video = target; rect = r;
+            }
+        }
         const candidates = [...stack.filter(e => e instanceof HTMLVideoElement),
             ...document.querySelectorAll('video')];
         for (const candidate of new Set(candidates)) {
+            if (video) break;
             if (!eligible(candidate)) continue;
             const r = visibleRect(candidate);
             if (!r || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
@@ -145,19 +218,24 @@
             });
             observer.observe(document, { childList: true, subtree: true });
         }
+        const changed = target !== video;
         target = video;
-        style(host, { display: 'block',
-            left: Math.round((rect.left + rect.right - 38) / 2) + 'px',
+        style(host, {
+            left: Math.round(rect.right - 38 - 8) + 'px',
             top: Math.round(rect.top + 8) + 'px' });
+        if (moved || changed) reveal();
         updateLabel();
     }
-    function schedule() {
+    function schedule(moved = false) {
+        if (!enabled) return;
+        wake ||= moved === true;
         if (!pending) { pending = true; requestAnimationFrame(refresh); }
     }
     document.addEventListener('pointermove', event => {
-        if (event.pointerType === 'touch') return;
+        if (!enabled || event.pointerType === 'touch') return;
+        const moved = !last || event.clientX !== last.x || event.clientY !== last.y;
         last = { x: event.clientX, y: event.clientY };
-        schedule();
+        schedule(moved);
     }, { capture: true, passive: true });
     document.addEventListener('pointerout', event => {
         if (!event.relatedTarget) { last = null; hide(); }
@@ -170,5 +248,8 @@
         if (document.hidden) { last = null; hide(); } else schedule();
     });
     document.addEventListener('enterpictureinpicture', updateLabel, true);
-    document.addEventListener('leavepictureinpicture', updateLabel, true);
+    document.addEventListener('leavepictureinpicture', event => {
+        if (ownedVideo === event.target) ownedVideo = null;
+        updateLabel();
+    }, true);
 })();

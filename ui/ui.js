@@ -47,7 +47,7 @@ const defaults={
  widget:"time",clockSkin:"theme",clockAnim:"rise",focusMinutes:25,note:"",zone:"Europe/Moscow",tileForm:"soft",
  clockType:"glass",clockSize:100,clockAlpha:52,clockDate:true,seconds:false,
  tileSize:56,tileLayout:"cards",tileBoard:"auto",tileGap:10,tileBackground:"theme",tileColorA:"#7148bb",tileColorB:"#26adad",tileTransparency:0,labels:true,logo:true,opacity:60,glow:55,align:"center",shape:"soft",font:"manrope",hour12:false,eco:false,
- remember:true,restore:false,askDownload:true,overlayMenu:false,sleep:5,bookmarks:[],
+ remember:true,restore:false,askDownload:true,overlayMenu:false,pip:true,sleep:5,bookmarks:[],
  tiles:[["YouTube","https://www.youtube.com/"],["VK","https://vk.com/"],["Telegram","https://web.telegram.org/"],["GitHub","https://github.com/"],["Яндекс","https://ya.ru/"]].map(([title,url])=>({title,url}))
 };
 let p=structuredClone(defaults), state={}, tab={}, visits=[], panel="", timer, dragId, prevId, editing=-1, wallpaper=false;
@@ -294,6 +294,7 @@ function render(){
  case "settings":
   content.innerHTML='<h3>Основные</h3>'+select("engine","Поисковик",Object.fromEntries(Object.keys(engines).map(n=>[n,n])))+
    menu("defaultBrowser","globe","Браузер по умолчанию")+'<p class="muted">Откроются настройки Windows. Выберите Клевер для HTTP и HTTPS.</p>'+toggle("restore","Открывать прошлые вкладки")+toggle("welcome","Приветствие при запуске")+menu("theme","palette","Оформление")+menu("addPin","plus","Сайт на боковую панель")+menu("shield","guard","Блокировка рекламы")+
+   '<h3>Видео</h3>'+toggle("pip","Видео поверх других окон")+'<div class="muted">Показывать кнопку выноса видео в плавающее окно. При отключении открытое окно Клевера закроется.</div>'+
    '<h3>Производительность</h3>'+toggle("eco","Лёгкий интерфейс")+'<div class="muted">Убирает размытие, свечение и анимации. Сохранённые настройки остаются на месте.</div>'+select("sleep","Сон вкладок",{0:"Никогда",1:"Через 1 мин",5:"Через 5 мин",15:"Через 15 мин",30:"Через 30 мин"})+
    '<div id="memoryControls"></div>'+toggle("motion","Анимации")+
    toggle("overlayMenu","Упрощённое масштабирование")+
@@ -321,7 +322,7 @@ content.oninput=e=>{
  const el=e.target,k=el.dataset.key;if(!k)return;
  p[k]=el.type==="checkbox"?el.checked:(el.type==="range"||k==="sleep"||k==="limit")?+el.value:el.value;
  if(k==="overlayMenu"){finishSlide();save();layout();return}
- if(k==="askDownload"){save();return}
+ if(k==="askDownload"||k==="pip"){save();return}
  if(k==="tileBackground"){applyTileBackground();save();renderStyle();return}
  if(k==="limit"||k==="sleep")refreshMemoryControls();
  if(k==="linkPalette"&&p.linkPalette){

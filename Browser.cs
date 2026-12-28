@@ -310,13 +310,16 @@ sealed partial class Browser : Form
                 if(!placing)Place(); break;
             case "options":
                 int oldSleep = prefs.Number("sleep", 5);
+                bool oldPip = prefs.On("pip", true);
                 prefs.options = arg.Clone(); Dirty();
+                if (oldPip != prefs.On("pip", true)) ChangePipPreference();
                 if (oldSleep > 0 && prefs.Number("sleep", 5) <= 0)
                 {
                     foreach (var item in tabs.Where(v => v.Asleep))
                     {
                         item.View?.CoreWebView2?.Resume();
                         item.Asleep = false;
+                        RefreshPipIfPending(item);
                     }
                     Sync();
                 }

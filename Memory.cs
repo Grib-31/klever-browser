@@ -89,7 +89,7 @@ sealed partial class Browser
                     }
                 }
                 catch(Exception e) when(e is InvalidOperationException or COMException or TimeoutException){ t.CanDrop=false; }
-                finally{t.Suspending=false;}
+                finally{t.Suspending=false;if(!t.Asleep)RefreshPipIfPending(t);}
             }
         }
         finally{sweeping=false;}

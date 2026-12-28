@@ -12,6 +12,7 @@ const themes=[
 let section="themes", photoUrl="", displayed="", pendingArt=0,artReady=Promise.resolve(),pendingReveal=false;
 function loadStyle(options){
  const data={...structuredClone(defaults),...options};
+ if(typeof data.pip!=="boolean")data.pip=defaults.pip;
  if(!options || !options.version || options.version<2){
   data.theme=[0,5,2,3,4,1,0][options?.theme]??0;
   data.customColors=options?.theme===6;

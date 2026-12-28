@@ -20,6 +20,7 @@
 !/scripts/
 /scripts/*
 !/scripts/*.ps1
+!/scripts/test-pip.cjs
 !/licenses/
 /licenses/*
 !/licenses/*.txt
