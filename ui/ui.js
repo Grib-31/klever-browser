@@ -261,7 +261,7 @@ function render(){
   break;
  case "settings":
   content.innerHTML='<h3>Основные</h3>'+select("engine","Поисковик",Object.fromEntries(Object.keys(engines).map(n=>[n,n])))+
-   toggle("restore","Открывать прошлые вкладки")+toggle("welcome","Приветствие при запуске")+menu("theme","palette","Оформление")+menu("addPin","plus","Сайт на боковую панель")+menu("shield","guard","Блокировка рекламы")+
+   menu("defaultBrowser","globe","Браузер по умолчанию")+'<p class="muted">Откроются настройки Windows. Выберите Клевер для HTTP и HTTPS.</p>'+toggle("restore","Открывать прошлые вкладки")+toggle("welcome","Приветствие при запуске")+menu("theme","palette","Оформление")+menu("addPin","plus","Сайт на боковую панель")+menu("shield","guard","Блокировка рекламы")+
    '<h3>Производительность</h3>'+toggle("eco","Лёгкий интерфейс")+'<div class="muted">Убирает размытие, свечение и анимации. Сохранённые настройки остаются на месте.</div>'+select("sleep","Сон вкладок",{0:"Никогда",1:"Через 1 мин",5:"Через 5 мин",15:"Через 15 мин",30:"Через 30 мин"})+
    '<div id="memoryControls"></div>'+toggle("motion","Анимации")+
    toggle("overlayMenu","Упрощённое масштабирование")+
@@ -320,7 +320,7 @@ function action(cmd){
  case "keep":send("keep");return;
  case "clockStyle":section="clock";if(panel==="theme"){renderStyle();content.scrollTop=0}else show("theme");return;
  case "game":switchMode(!p.game);return;
- case "pickDownloadFolder":case "pickWallpaper":case "resetWallpaper":send(cmd);return;
+ case "defaultBrowser":case "pickDownloadFolder":case "pickWallpaper":case "resetWallpaper":send(cmd);return;
  case "sidebar":p.sidebar=!p.sidebar;appearance();save();return;
  case "bookmark":bookmark();return;
  case "home":show("");if(tab.url)send(tab.private?"newPrivate":"new");else search.focus();return;

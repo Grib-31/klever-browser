@@ -141,6 +141,51 @@ sealed partial class Browser
             await Task.Delay(2180);
             await Wait(()=>cover==null);
             await startupFilter.Task;
+            // Check registration without touching real URL associations or Windows defaults.
+            string registryTest = @"Software\KleverTest-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                using var root = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(registryTest);
+                const string testExe = @"C:\Program Files\Клевер\Klever.exe";
+                DefaultBrowser.Register(root, testExe);
+                using var apps = root.OpenSubKey(@"Software\RegisteredApplications");
+                using var capabilities = root.OpenSubKey(DefaultBrowser.Capabilities + @"\URLAssociations");
+                using var command = root.OpenSubKey(@"Software\Classes\" + DefaultBrowser.ProgId + @"\shell\open\command");
+                if (!Equals(apps?.GetValue(DefaultBrowser.AppName), DefaultBrowser.Capabilities) ||
+                    !Equals(capabilities?.GetValue("http"), DefaultBrowser.ProgId) ||
+                    !Equals(capabilities?.GetValue("https"), DefaultBrowser.ProgId) ||
+                    !Equals(command?.GetValue(""), "\"" + testExe + "\" --open-url \"%1\""))
+                    throw new Exception("Default browser registry");
+                using var associations = root.OpenSubKey(@"Software\Microsoft\Windows\Shell\Associations");
+                if (associations != null) throw new Exception("Registration overwrote default selection");
+            }
+            finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(registryTest, false); }
+            var initial = selected;
+            var savedClosed = closed.Reverse().ToArray();
+            const string external = "https://perf.test/external?x=1&y=2#part";
+            var previousEngine = await Js("p.engine");
+            await Js("window.externalTestEngine=p.engine;p.engine='DuckDuckGo';appearance()");
+            if (ExternalLinks.Parse("javascript:alert(1)") != null || ExternalLinks.Parse("https://user@perf.test/") != null ||
+                ExternalLinks.Parse("file:///C:/test.html") != null || ExternalLinks.Parse(external) != external)
+                throw new Exception("External link validation");
+            NewTab(incognito: true);
+            var privateBeforeExternal = selected;
+            if (!await ExternalLinks.SendAsync(ExternalLinks.PipeName(@"Local\Klever_Desktop_test"), external))
+                throw new Exception("Single instance external link delivery");
+            await Wait(() => selected != privateBeforeExternal && !selected.Busy && selected.View?.CoreWebView2 != null);
+            if (selected.IsPrivate || selected.Url != external ||
+                await Js("p.engine==='DuckDuckGo'&&urlOf('test query').startsWith(engines.DuckDuckGo)") != "true")
+                throw new Exception("External URL or saved search engine");
+            var externalTab = selected;
+            CloseTab(externalTab);
+            CloseTab(privateBeforeExternal);
+            SelectTab(initial);
+            closed.Clear(); foreach (var url in savedClosed) closed.Push(url);
+            prefs.history.RemoveAll(v => v.url == external);
+            Send(new { prefs.history });
+            await Js("p.engine=window.externalTestEngine;appearance()");
+            if (await Js("p.engine") != previousEngine) throw new Exception("Restore search engine");
+            log.Add("Default browser registration, external link IPC and search engine OK");
             // InPrivate isolation: use local synthetic pages rather than a real search service.
             var beforePrivate = selected;
             var previousClosed = closed.Reverse().ToArray();

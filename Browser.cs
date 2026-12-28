@@ -232,6 +232,7 @@ sealed partial class Browser : Form
             PublishDownloads();
             ShieldState();
             SelectTab(selected ?? tabs[Math.Clamp(prefs.active, 0, tabs.Count - 1)]);
+            DrainExternalUrls(coldStart: true);
             if (test && !checkingStartup) _ = Environment.GetCommandLineArgs().Contains("--frames") ? FrameTest() :
                 Environment.GetCommandLineArgs().Contains("--bench") ? Benchmark() : Smoke();
             return;
@@ -254,6 +255,7 @@ sealed partial class Browser : Form
                 });
                 break;
             case "welcome": ShowGreeting(true);break;
+            case "defaultBrowser": ChooseDefaultBrowser();break;
             case "painted": StartupLog("page painted");cover?.Ready();break;
             case "shield":if(selected.IsPrivate) Notify("Фильтр рекламы недоступен в приватном профиле");else if(startupFilter.Task.IsCompleted)_ = ConfigureShield(arg.Clone());break;
             case "marked" when test:

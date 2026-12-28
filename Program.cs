@@ -19,14 +19,24 @@ static class Program
     static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        bool test = args.Contains("--smoke") || args.Contains("--bench") || args.Contains("--startup-check") || args.Contains("--frames");
-        bool dev = !test && args.Contains("--dev");
+        bool linkLaunch = args.Length > 0 && args[0] == "--open-url";
+        string? link = linkLaunch ? (args.Length == 2 ? ExternalLinks.Parse(args[1]) : null)
+            : args.Length == 1 ? ExternalLinks.Parse(args[0]) : null;
+        if (linkLaunch && link == null) { Environment.ExitCode = 2; return; }
+        bool test = !linkLaunch && (args.Contains("--smoke") || args.Contains("--bench") || args.Contains("--startup-check") || args.Contains("--frames"));
+        bool dev = !linkLaunch && !test && args.Contains("--dev");
         string instance = @"Local\Klever_Desktop" + (test ? "_test" : dev ? "_dev" : "");
         using var mutex = new Mutex(true, instance, out bool first);
+        string pipe = ExternalLinks.PipeName(instance);
         using var wake = new EventWaitHandle(false, EventResetMode.AutoReset, instance + "_show", out bool canWake);
         if (!first)
         {
-            if (!canWake) wake.Set();
+            if (link != null)
+            {
+                if (!ExternalLinks.SendAsync(pipe, link).GetAwaiter().GetResult())
+                    MessageBox.Show("Не удалось передать ссылку. Закройте предыдущую версию Клевера и повторите переход.", "Клевер");
+            }
+            else if (!canWake) wake.Set();
             else MessageBox.Show("Закройте окно предыдущей версии Клевера и повторите запуск.", "Клевер");
             return;
         }
@@ -38,14 +48,30 @@ static class Program
                 profile=Path.Combine(Path.GetTempPath(),"Klever-launch-check-"+checkId);
             Directory.CreateDirectory(profile);
             using var browser = new Browser(profile, test);
+            if (link != null) browser.AcceptExternalUrl(link);
+            // Create the handle on the UI thread before accepting requests.
+            _ = browser.Handle;
+            using var stop = new CancellationTokenSource();
+            var links = ExternalLinks.ListenAsync(pipe, url =>
+            {
+                if (browser.IsDisposed || !browser.IsHandleCreated) return false;
+                try { browser.BeginInvoke(() => browser.AcceptExternalUrl(url)); return true; }
+                catch (InvalidOperationException) { return false; }
+            }, stop.Token);
             var listener = ThreadPool.RegisterWaitForSingleObject(wake, (_, _) =>
             {
                 if (!browser.IsHandleCreated || browser.IsDisposed) return;
                 try { browser.BeginInvoke(browser.ShowExisting); }
                 catch (InvalidOperationException) { }
             }, null, Timeout.Infinite, false);
-            Application.Run(browser);
-            listener.Unregister(null);
+            try { Application.Run(browser); }
+            finally
+            {
+                stop.Cancel();
+                listener.Unregister(null);
+                try { links.GetAwaiter().GetResult(); }
+                catch (OperationCanceledException) { }
+            }
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Клевер"); }
     }
