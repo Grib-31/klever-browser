@@ -146,7 +146,8 @@ function renderShield(){
  if(tab.private){content.innerHTML='<p class="muted">Фильтр отключён в приватном профиле.</p>';return}
  const s=shieldState;if(!s)return;
  const domain=host(tab.url),exception=allowedHere(),on=s.enabled&&!exception&&!s.error;
- const sw=(action,label,checked,disabled=false)=>'<button class="row shieldToggle" data-shield="'+action+'" '+(s.installing||disabled?"disabled":"")+' role="switch" aria-checked="'+checked+'">'+label+'<i></i></button>';
+ const sw=(action,label,checked,disabled=false)=>'<button class="row shieldToggle" data-shield="'+action+'"'+
+  (action==="site"?' data-domain="'+esc(domain)+'"':'')+' '+(s.installing||disabled?"disabled":"")+' role="switch" aria-checked="'+checked+'">'+label+'<i></i></button>';
  content.innerHTML='<div class="shieldHero">'+icon(on?"guard":"unguard")+'<strong>'+(s.installing?"Применяем правила…":s.error?"Ошибка фильтра":on?"Защита включена":exception&&s.enabled?"Сайт в исключениях":"Защита выключена")+'</strong><small>Сетевые правила и скрытие баннеров</small></div>'+
  '<div class="group">'+sw("global","Блокировать рекламу",s.enabled)+
  (domain&&s.enabled&&!domain.includes(":")&&!/^[\d.]+$/.test(domain)?sw("site",'<span class="trim">На '+esc(exception||domain)+'</span>',!exception):"")+'</div>'+

@@ -81,13 +81,21 @@ sealed partial class Browser
         finally { installing=false; ShieldState(); StartupLog(shieldError.Length==0?"filter ready":"filter failed"); }
     }
 
-    async Task ConfigureShield(JsonElement arg)
+    async Task ConfigureShield(string action, Tab source, string expectedDomain = "")
     {
-        if(installing)return;
-        switch(arg.GetString()){
+        if (installing || exiting || !tabs.Contains(source)) return;
+        if (source.IsPrivate) { Notify("Фильтр рекламы недоступен в приватном профиле"); return; }
+        switch(action){
             case "global":prefs.blockAds=!prefs.blockAds;break;
             case "site":
-                if(!Uri.TryCreate(selected.Url,UriKind.Absolute,out var uri) || uri.HostNameType!=UriHostNameType.Dns)return;
+                if (!Web(source.Url) || !Uri.TryCreate(source.Url, UriKind.Absolute, out var uri) ||
+                    uri.HostNameType != UriHostNameType.Dns ||
+                    !uri.IdnHost.Equals(expectedDomain, StringComparison.OrdinalIgnoreCase))
+                {
+                    Notify("Адрес сайта изменился. Проверьте домен перед изменением исключения.");
+                    ShieldState();
+                    return;
+                }
                 string site=uri.IdnHost.ToLowerInvariant();
                 var match=prefs.allowedSites.Find(d=>site==d || site.EndsWith("."+d,StringComparison.Ordinal));
                 if(match!=null)prefs.allowedSites.Remove(match);else prefs.allowedSites.Add(site);
