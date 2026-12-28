@@ -329,8 +329,16 @@ sealed partial class Browser : Form
                 Send(new { wallpaper = false }); break;
             case "new": NewTab(); break;
             case "newPrivate": NewTab(incognito:true); break;
-            case "open": Navigate(selected, arg.GetString()!); break;
-            case "newUrl": if (Web(arg.GetString())) NewTab(arg.GetString()!, incognito:selected.IsPrivate); break;
+            case "open":
+            case "newUrl":
+                // Selection may have changed since the shell sent the command (for example
+                // an OS link opened a normal tab). Never fall back to the currently selected tab.
+                if (MessageTab(msg) is Tab source && arg.ValueKind == JsonValueKind.String && arg.GetString() is { } url)
+                {
+                    if (action == "open") Navigate(source, url);
+                    else if (Web(url)) NewTab(url, incognito:source.IsPrivate);
+                }
+                break;
             case "select": if (Find(arg) is Tab t) SelectTab(t); break;
             case "keep":
                 selected.Keep = !selected.Keep;
@@ -347,9 +355,18 @@ sealed partial class Browser : Form
                 }
                 break;
             case "restore": Reopen(); break;
-            case "back": if (page?.CanGoBack == true) page.GoBack(); break;
-            case "forward": if (page?.CanGoForward == true) page.GoForward(); break;
-            case "reload": if (selected.Busy) page?.Stop(); else page?.Reload(); break;
+            case "back":
+                if (MessageTab(msg)?.View?.CoreWebView2 is { CanGoBack: true } back) back.GoBack();
+                break;
+            case "forward":
+                if (MessageTab(msg)?.View?.CoreWebView2 is { CanGoForward: true } forward) forward.GoForward();
+                break;
+            case "reload":
+                if (MessageTab(msg) is Tab target && target.View?.CoreWebView2 is { } reload)
+                {
+                    if (target.Busy) reload.Stop(); else reload.Reload();
+                }
+                break;
             case "archive":
                 if(selected.IsPrivate){Notify("История приватных загрузок не сохраняется");break;}
                 var owner = page ?? shell.CoreWebView2;
@@ -398,6 +415,9 @@ sealed partial class Browser : Form
     }
 
     Tab? Find(JsonElement value) => tabs.Find(t => t.Id == value.GetInt32());
+    Tab? MessageTab(JsonElement message) =>
+        message.TryGetProperty("tabId", out var value) && value.ValueKind == JsonValueKind.Number &&
+        value.TryGetInt32(out int id) ? tabs.Find(t => t.Id == id) : null;
     void Send(object message)
     {
         if (ready && !exiting) shell.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
