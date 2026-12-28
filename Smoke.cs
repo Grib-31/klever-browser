@@ -215,12 +215,15 @@ sealed partial class Browser
             log.Add("Default browser registration, external link IPC and search engine OK");
             log.Add("Stale private navigation stays private; missing/closed source ignored");
             if (await Js("""
-                ['ftp://example.com/file','file:///C:/test file.txt','javascript:alert(1)','mailto:user@example.com'].every(u=>urlOf(u,true)===''&&urlOf(u)==='') &&
+                ['ftp://example.com/file','file:///C:/test file.txt','javascript:alert(1)','mailto:user@example.com',
+                 'https://alice:secret@example.com/path','https://example.com:99999/token=private',
+                 'https://example.com/private path','example.com:99999/token=private','example.com/private path','https: invalid'].every(u=>urlOf(u,true)===''&&urlOf(u)==='') &&
                 urlOf('example.com:8080',true)==='https://example.com:8080/' &&
                 urlOf('localhost:8080',true)==='http://localhost:8080/' &&
-                urlOf('https://example.com/path',true)==='https://example.com/path'
+                urlOf('https://example.com/path',true)==='https://example.com/path' &&
+                urlOf('what is example.com')===engines[p.engine]+encodeURIComponent('what is example.com')
                 """) != "true") throw new Exception("URL scheme validation");
-            log.Add("Unsupported URL schemes rejected; HTTP/HTTPS and host ports OK");
+            log.Add("Unsupported/invalid URL schemes and credentials rejected without search fallback; search and valid URLs OK");
             // InPrivate isolation: use local synthetic pages rather than a real search service.
             var beforePrivate = selected;
             var previousClosed = closed.Reverse().ToArray();
