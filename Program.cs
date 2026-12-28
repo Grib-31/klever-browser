@@ -90,6 +90,7 @@ sealed class Tab(int id)
     public bool IsPrivate => PrivateSession != null;
     public string Url = "", Title = "";
     public WebView2? View;
+    public VideoFrameState? VideoFrames;
     public bool Busy, Suspending, Audio, Muted, Asleep, Back, Forward;
     public bool Parked, Keep, SafeGet, CanDrop;
     public int ScrollY;

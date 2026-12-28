@@ -399,6 +399,7 @@ sealed partial class Browser
             await Wait(()=>prefs.On("restore")==restoreBefore);
             log.Add("InPrivate tabs: UI, separate cookie/storage, no saved history/session, shared session and fresh restart OK");
             await VerifyShield(log);
+            await VerifyPictureInPicture(log);
             await Task.Delay(2400);
             Directory.CreateDirectory("preview");
             // Quick-link appearance must support both new and pre-v7 profiles.

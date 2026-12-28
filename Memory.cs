@@ -55,6 +55,11 @@ sealed partial class Browser
                 try
                 {
                     t.Suspending=true;
+                    if(!t.Asleep || !page.IsSuspended)
+                    {
+                        if(await PictureInPictureActive(t,page) || Protected(t) ||
+                            t.Inactive!=since || t.View?.CoreWebView2!=page)continue;
+                    }
                     if(!t.Asleep)
                     {
                         t.CanDrop=false;

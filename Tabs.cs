@@ -138,6 +138,7 @@ sealed partial class Browser
             else page.DownloadStarting += OnDownload;
             if (test) RegisterTestPage(page);
             page.Settings.IsWebMessageEnabled = page.Settings.AreHostObjectsAllowed = false;
+            var installPip = InstallPictureInPicture(t, view, page);
             page.Settings.IsStatusBarEnabled = true;
             view.AllowExternalDrop = false;
             BindKeys(view);
@@ -218,6 +219,8 @@ sealed partial class Browser
             };
             ApplyPanelZoom(t,view);
             page.IsMuted=t.Muted;
+            await installPip;
+            if (exiting || view.IsDisposed || !tabs.Contains(t) || t.View != view) return;
             page.Navigate(t.Url);
             if (selected == t) view.Focus();
         }
