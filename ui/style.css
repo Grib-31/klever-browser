@@ -138,8 +138,8 @@ body:not(.game) #searchForm:focus-within{background:linear-gradient(115deg,#182e
 }
 @media(max-width:1040px){
  body:has(aside:not([hidden])) #center{width:calc(94% - var(--drawer))}
- body:has(aside:not([hidden])) .tile{width:66px}
- body:has(aside:not([hidden])) .tile i{width:42px;height:42px}
+ body:not([data-tile-layout=cards]):has(aside:not([hidden])) .tile{width:66px}
+ body:not([data-tile-layout=cards]):has(aside:not([hidden])) .tile i{width:42px;height:42px}
  body:has(aside:not([hidden])) #searchForm{gap:7px;padding:0 6px}
  body:has(aside:not([hidden])) h1{font-size:34px}
  body:has(aside:not([hidden])) #clock span{display:none}
