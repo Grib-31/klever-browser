@@ -1,0 +1,45 @@
+name: Klever Windows cloud check
+on:
+  push:
+    branches: [dot/default-browser-cloud-check]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.405'
+      - name: Build Windows EXE
+        shell: pwsh
+        run: |
+          dotnet restore Klever.csproj -r win-x64 --locked-mode
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish Klever.csproj -c Release -r win-x64 --self-contained true --no-restore -warnaserror -o check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Get-ChildItem check -Filter *.exe | Where-Object Name -ne 'createdump.exe'
+          if (@($exe).Count -ne 1) { throw 'Unexpected apphost' }
+          Rename-Item -LiteralPath $exe.FullName -NewName Klever.exe
+      - name: Isolated browser smoke test
+        shell: pwsh
+        working-directory: check
+        run: |
+          $proc=Start-Process -FilePath (Join-Path $PWD 'Klever.exe') -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
+          if (!$proc.WaitForExit(360000)) { Stop-Process -Id $proc.Id -Force; throw 'Smoke timeout' }
+          Get-Content smoke.log
+          if ($proc.ExitCode -ne 0 -or (Get-Content smoke.log -Tail 1) -notmatch 'PASS') { throw 'Smoke failed' }
+      - name: Collect logs, screenshots and candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: klever-windows-check
+          path: |
+            check/smoke.log
+            check/preview/*.jpg
+            check/Klever.exe
+          if-no-files-found: warn
