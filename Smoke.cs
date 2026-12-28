@@ -254,6 +254,22 @@ sealed partial class Browser
                 urlOf('what is example.com')===engines[p.engine]+encodeURIComponent('what is example.com')
                 """) != "true") throw new Exception("URL scheme validation");
             log.Add("Unsupported/invalid URL schemes and credentials rejected without search fallback; search and valid URLs OK");
+            // A late creation must still be cleaned after the old five-second deadline.
+            var delayedFolder = Path.Combine(Path.GetTempPath(), "Klever-InPrivate-" + Guid.NewGuid().ToString("N"));
+            var creation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var delayedCleanup = PrivateSession.CleanupAfterCreation(delayedFolder, creation.Task);
+            try
+            {
+                await Task.Delay(5300);
+                if (delayedCleanup.IsCompleted) throw new Exception("Private cleanup abandoned pending creation");
+                Directory.CreateDirectory(delayedFolder);
+                File.WriteAllText(Path.Combine(delayedFolder, "synthetic-profile.txt"), "test");
+                creation.SetResult();
+                if (!await delayedCleanup.WaitAsync(TimeSpan.FromSeconds(10)) || Directory.Exists(delayedFolder))
+                    throw new Exception("Late private profile was not cleaned");
+            }
+            finally { creation.TrySetResult(); }
+            log.Add("Late private-profile creation cleanup OK");
             // InPrivate isolation: use local synthetic pages rather than a real search service.
             var beforePrivate = selected;
             var previousClosed = closed.Reverse().ToArray();
