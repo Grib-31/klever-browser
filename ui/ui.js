@@ -58,7 +58,7 @@ const host=url=>{try{return new URL(url).hostname}catch{return ""}};
 function urlOf(s,only=false){
  s=s.trim();
  if(!s)return "";
- const httpScheme=/^https?:/i.test(s);
+ const httpScheme=/^https?\s*:/i.test(s);
  const webPrefix=/^https?:\/\//i.test(s);
  const scheme=/^[a-z][a-z0-9+.-]*:/i.test(s);
  const hostPort=/^(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+):\d+(?:[/?#]|$)/i.test(s);
@@ -70,7 +70,7 @@ function urlOf(s,only=false){
  const noSpace=!/\s/.test(s);
  // Never send an explicit or URL-shaped address that failed validation to a search engine:
  // it can contain a password, token or private path.
- const addressLike=only||httpScheme||/^(?:localhost\b|\[::1\]|\/\/)/i.test(s)||
+ const addressLike=only||httpScheme||/^(?:(?:localhost|\[::1\])(?=[:/?#]|$)|\/\/)/i.test(s)||
   (noSpace&&s.split('/')[0].includes('.'))||/^[^\s/]+\.[^\s/]+[/?#]/.test(s);
  if(addressLike){
   if(noSpace&&(!httpScheme||webPrefix)&&!s.startsWith("//")){

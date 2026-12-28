@@ -247,11 +247,12 @@ sealed partial class Browser
             if (await Js("""
                 ['ftp://example.com/file','file:///C:/test file.txt','javascript:alert(1)','mailto:user@example.com',
                  'https://alice:secret@example.com/path','https://example.com:99999/token=private',
-                 'https://example.com/private path','example.com:99999/token=private','example.com/private path','https: invalid'].every(u=>urlOf(u,true)===''&&urlOf(u)==='') &&
+                 'https://example.com/private path','example.com:99999/token=private','example.com/private path','https: invalid','https ://alice:secret@example.com/path'].every(u=>urlOf(u,true)===''&&urlOf(u)==='') &&
                 urlOf('example.com:8080',true)==='https://example.com:8080/' &&
                 urlOf('localhost:8080',true)==='http://localhost:8080/' &&
                 urlOf('https://example.com/path',true)==='https://example.com/path' &&
-                urlOf('what is example.com')===engines[p.engine]+encodeURIComponent('what is example.com')
+                urlOf('what is example.com')===engines[p.engine]+encodeURIComponent('what is example.com') &&
+                urlOf('localhost documentation')===engines[p.engine]+encodeURIComponent('localhost documentation')
                 """) != "true") throw new Exception("URL scheme validation");
             log.Add("Unsupported/invalid URL schemes and credentials rejected without search fallback; search and valid URLs OK");
             // A late creation must still be cleaned after the old five-second deadline.
