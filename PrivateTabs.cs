@@ -9,47 +9,40 @@ sealed class PrivateSession
     readonly string folder = Path.Combine(Path.GetTempPath(), "Klever-InPrivate-" + Guid.NewGuid().ToString("N"));
     Task<CoreWebView2Environment>? environment;
     bool ending;
-    int cleanupQueued;
+    internal Task<bool> Cleanup { get; private set; } = Task.FromResult(true);
+    internal string Folder => folder;
 
     internal Task<CoreWebView2Environment> GetEnvironment()
     {
         if (ending) throw new InvalidOperationException("Приватный сеанс закрыт");
-        return environment ??= Create();
-    }
-
-    async Task<CoreWebView2Environment> Create()
-    {
-        var result = await CoreWebView2Environment.CreateAsync(null, folder,
+        return environment ??= CoreWebView2Environment.CreateAsync(null, folder,
             new CoreWebView2EnvironmentOptions {
                 AdditionalBrowserArguments = "--disable-features=AudioServiceOutOfProcess"
             });
-        result.BrowserProcessExited += (_, _) => { if (ending) QueueCleanup(); };
-        if (ending) QueueCleanup();
-        return result;
     }
 
-    internal void End()
+    internal Task<bool> End()
     {
-        if (ending) return;
+        if (ending) return Cleanup;
         ending = true;
-        if (environment != null) QueueCleanup();
-    }
-
-    void QueueCleanup()
-    {
-        if (Interlocked.Exchange(ref cleanupQueued, 1) != 0) return;
-        _ = Task.Run(async () => {
-            try { if (environment != null) await environment; } catch { }
+        if (environment is not { } pending) return Cleanup;
+        // The UI thread remains alive until this task finishes at graceful shutdown.
+        return Cleanup = Task.Run(async () => {
+            try { await pending.WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch (TimeoutException) { return false; }
+            catch (Exception) { /* A failed creation may have left a partial directory. */ }
             var expected = Path.GetFullPath(folder);
-            var parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
+            var parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath()));
             if (!string.Equals(Path.GetDirectoryName(expected), parent, StringComparison.OrdinalIgnoreCase) ||
-                !Path.GetFileName(expected).StartsWith("Klever-InPrivate-", StringComparison.Ordinal)) return;
-            for (int retry = 0; retry < 12; retry++)
+                !Path.GetFileName(expected).StartsWith("Klever-InPrivate-", StringComparison.Ordinal)) return false;
+            for (int retry = 0; retry < 16; retry++)
             {
-                await Task.Delay(retry == 0 ? 1500 : 500);
-                try { if (Directory.Exists(expected)) Directory.Delete(expected, true); return; }
+                // Let WebView2 release the browser process and locks after disposing the last controller.
+                await Task.Delay(retry == 0 ? 500 : 400);
+                try { if (Directory.Exists(expected)) Directory.Delete(expected, true); return true; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
+            return false;
         });
     }
 }
@@ -58,6 +51,23 @@ sealed partial class Browser
 {
     PrivateSession? privateSession;
     readonly Dictionary<CoreWebView2DownloadOperation, PrivateSession> privateDownloads = [];
+    readonly List<Task<bool>> privateCleanupTasks = [];
+    bool shutdownComplete;
+
+    async Task FinishPrivateShutdown()
+    {
+        // FormClosing was cancelled; the message loop must keep pumping until pending
+        // controller creation and disposal are complete.
+        await Task.Yield();
+        bool cleaned = (await Task.WhenAll(privateCleanupTasks)).All(result => result);
+        if (!cleaned && test)
+        {
+            Environment.ExitCode = 1;
+            if (File.Exists("smoke.log")) File.AppendAllText("smoke.log", Environment.NewLine + "Private profile cleanup failed" + Environment.NewLine);
+        }
+        shutdownComplete = true;
+        Close();
+    }
 
     bool HasPrivateDownloads(PrivateSession session) => privateDownloads.Values.Contains(session);
 
@@ -69,7 +79,8 @@ sealed partial class Browser
             catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
             privateDownloads.Remove(operation);
         }
-        session.End();
+        privateCleanupTasks.RemoveAll(t => t.IsCompletedSuccessfully && t.Result);
+        privateCleanupTasks.Add(session.End());
         if (privateSession == session) privateSession = null;
     }
 
