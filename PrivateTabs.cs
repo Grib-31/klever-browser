@@ -6,7 +6,8 @@ namespace Klever;
 // temporary directory. Never fall back to the ordinary browser environment.
 sealed class PrivateSession
 {
-    readonly string folder = Path.Combine(Path.GetTempPath(), "Klever-InPrivate-" + Guid.NewGuid().ToString("N"));
+    const string Prefix = "Klever-InPrivate-";
+    readonly string folder = Path.Combine(Path.GetTempPath(), Prefix + Guid.NewGuid().ToString("N"));
     Task<CoreWebView2Environment>? environment;
     bool ending;
     internal Task<bool> Cleanup { get; private set; } = Task.FromResult(true);
@@ -26,24 +27,30 @@ sealed class PrivateSession
         if (ending) return Cleanup;
         ending = true;
         if (environment is not { } pending) return Cleanup;
-        // The UI thread remains alive until this task finishes at graceful shutdown.
-        return Cleanup = Task.Run(async () => {
-            try { await pending.WaitAsync(TimeSpan.FromSeconds(5)); }
-            catch (TimeoutException) { return false; }
-            catch (Exception) { /* A failed creation may have left a partial directory. */ }
-            var expected = Path.GetFullPath(folder);
-            var parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath()));
-            if (!string.Equals(Path.GetDirectoryName(expected), parent, StringComparison.OrdinalIgnoreCase) ||
-                !Path.GetFileName(expected).StartsWith("Klever-InPrivate-", StringComparison.Ordinal)) return false;
-            for (int retry = 0; retry < 16; retry++)
-            {
-                // Let WebView2 release the browser process and locks after disposing the last controller.
-                await Task.Delay(retry == 0 ? 500 : 400);
-                try { if (Directory.Exists(expected)) Directory.Delete(expected, true); return true; }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            }
-            return false;
-        });
+        // A tab can close before creation finishes. Keep the cleanup alive for as
+        // long as the application runs, not merely for the shutdown grace period.
+        return Cleanup = Task.Run(() => CleanupAfterCreation(folder, pending));
+    }
+
+    internal static async Task<bool> CleanupAfterCreation(string folder, Task pending)
+    {
+        try { await pending.ConfigureAwait(false); }
+        catch (Exception) { /* A failed creation may have left a partial directory. */ }
+        var expected = Path.GetFullPath(folder);
+        var parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath()));
+        var name = Path.GetFileName(expected);
+        if (!string.Equals(Path.GetDirectoryName(expected), parent, StringComparison.OrdinalIgnoreCase) ||
+            !name.StartsWith(Prefix, StringComparison.Ordinal) ||
+            !Guid.TryParseExact(name[Prefix.Length..], "N", out _)) return false;
+        for (int retry = 0; retry < 16; retry++)
+        {
+            // Let WebView2 release the browser process and locks after disposing the last controller.
+            await Task.Delay(retry == 0 ? 500 : 400).ConfigureAwait(false);
+            try { Directory.Delete(expected, true); return true; }
+            catch (DirectoryNotFoundException) { return true; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return false;
     }
 }
 
@@ -59,14 +66,30 @@ sealed partial class Browser
         // FormClosing was cancelled; the message loop must keep pumping until pending
         // controller creation and disposal are complete.
         await Task.Yield();
-        bool cleaned = (await Task.WhenAll(privateCleanupTasks)).All(result => result);
-        if (!cleaned && test)
+        bool cleaned = false;
+        try
         {
-            Environment.ExitCode = 1;
-            if (File.Exists("smoke.log")) File.AppendAllText("smoke.log", Environment.NewLine + "Private profile cleanup failed" + Environment.NewLine);
+            // Only the whole-window exit has a deadline. Closing a tab must not
+            // abandon creation/cleanup while ordinary tabs remain open.
+            cleaned = (await Task.WhenAll(privateCleanupTasks).WaitAsync(TimeSpan.FromSeconds(15))).All(result => result);
         }
-        shutdownComplete = true;
-        Close();
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException) { }
+        finally
+        {
+            try
+            {
+                if (!cleaned && test)
+                {
+                    Environment.ExitCode = 1;
+                    if (File.Exists("smoke.log")) File.AppendAllText("smoke.log", Environment.NewLine + "Private profile cleanup failed or timed out" + Environment.NewLine);
+                }
+            }
+            finally
+            {
+                shutdownComplete = true;
+                Close();
+            }
+        }
     }
 
     bool HasPrivateDownloads(PrivateSession session) => privateDownloads.Values.Contains(session);
