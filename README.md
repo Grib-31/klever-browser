@@ -4,7 +4,7 @@
 
 **Клевер для Windows · доработанная сборка Grib-31**
 
-**Автор оригинального браузера:** [dlsi (dlsi13)](https://github.com/dlsi13). [Исходный проект Клевера](https://github.com/dlsi13/klever-browser).
+**Автор оригинального браузера:** dlsi (dlsi13) ([оригинальный проект](https://github.com/dlsi13/klever-browser), [GitHub автора](https://github.com/dlsi13)).
 
 **Автор доработок:** [Grib-31](https://github.com/Grib-31). Эта сборка от 28 декабря 2026 года является независимой доработанной версией оригинального Клевера, а не официальным релизом dlsi.
 
