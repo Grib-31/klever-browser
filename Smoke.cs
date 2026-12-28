@@ -548,6 +548,7 @@ sealed partial class Browser
             await Js("document.querySelector('.tab.selected').dispatchEvent(new MouseEvent('dblclick',{bubbles:true,button:0}))");
             await Wait(()=>tabs.Count==1);
             log.Add("Sidebar add / remove and double click OK");
+            await VerifySnapFrame(log);
             if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
             {
                 var previousState = WindowState;

@@ -63,8 +63,8 @@ sealed partial class Browser : Form
         BackColor = Color.FromArgb(14, 23, 30);
         StartPosition = FormStartPosition.CenterScreen;
         var area = Screen.PrimaryScreen!.WorkingArea;
-        MaximizedBounds = new Rectangle(Point.Empty, area.Size);
-        MinimumSize = new Size(720, 470);
+        // Permit half-screen layout on common 1280/1366px displays.
+        MinimumSize = new Size(560, 470);
         Size = new Size(Math.Min(area.Width, prefs.width > 0 ? prefs.width : 1360),
             Math.Min(area.Height, prefs.height > 0 ? prefs.height : 854));
         shell.DefaultBackgroundColor = BackColor;
@@ -466,8 +466,6 @@ sealed partial class Browser : Form
 
     void Maximize()
     {
-        var monitor = Screen.FromControl(this);
-        MaximizedBounds = new Rectangle(Point.Empty, monitor.WorkingArea.Size);
         WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
     }
     void Fullscreen(bool on)
@@ -581,13 +579,4 @@ sealed partial class Browser : Form
         }
     }
 
-    protected override void WndProc(ref Message m)
-    {
-        base.WndProc(ref m);
-        if (m.Msg != 0x84 || Edge == 0) return;
-        var p = PointToClient(new Point(m.LParam.ToInt32()));
-        bool l = p.X < Edge, r = p.X >= Width - Edge, u = p.Y < Edge, d = p.Y >= Height - Edge;
-        if (l || r || u || d)
-            m.Result = u ? (l ? 13 : r ? 14 : 12) : d ? (l ? 16 : r ? 17 : 15) : l ? 10 : 11;
-    }
 }
