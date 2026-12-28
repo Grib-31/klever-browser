@@ -58,20 +58,31 @@ const host=url=>{try{return new URL(url).hostname}catch{return ""}};
 function urlOf(s,only=false){
  s=s.trim();
  if(!s)return "";
- // Do not turn explicit unsupported URI schemes into fake HTTPS hosts.
+ const httpScheme=/^https?:/i.test(s);
+ const webPrefix=/^https?:\/\//i.test(s);
  const scheme=/^[a-z][a-z0-9+.-]*:/i.test(s);
  const hostPort=/^(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+):\d+(?:[/?#]|$)/i.test(s);
- if(scheme&&!/^https?:\/\//i.test(s)&&!hostPort&&!/^[a-z][a-z0-9+.-]*:\s/i.test(s)){
+ const searchPhrase=/^[a-z][a-z0-9+.-]*:\s/i.test(s);
+ if(scheme&&!httpScheme&&!hostPort&&(!searchPhrase||/^(?:ftp|file|mailto|data|javascript):/i.test(s))){
   if(!only)toast("Поддерживаются только ссылки HTTP и HTTPS");
   return "";
  }
- if(!/\s/.test(s)&&(/^(https?:\/\/|localhost\b|\[::1\])/i.test(s)||s.split('/')[0].includes('.')||only)){
-  try{
-   const url=new URL(/^https?:\/\//i.test(s)?s:(/^(localhost|127\.|\[::1\])/i.test(s)?"http://":"https://")+s);
-   if(!url.username&&!url.password&&url.hostname)return url.href;
-  }catch{}
+ const noSpace=!/\s/.test(s);
+ // Never send an explicit or URL-shaped address that failed validation to a search engine:
+ // it can contain a password, token or private path.
+ const addressLike=only||httpScheme||/^(?:localhost\b|\[::1\]|\/\/)/i.test(s)||
+  (noSpace&&s.split('/')[0].includes('.'))||/^[^\s/]+\.[^\s/]+[/?#]/.test(s);
+ if(addressLike){
+  if(noSpace&&(!httpScheme||webPrefix)&&!s.startsWith("//")){
+   try{
+    const url=new URL(webPrefix?s:(/^(localhost|127\.|\[::1\])/i.test(s)?"http://":"https://")+s);
+    if((url.protocol==="https:"||url.protocol==="http:")&&!url.username&&!url.password&&url.hostname)return url.href;
+   }catch{}
+  }
+  if(!only)toast("Проверьте адрес сайта. Логин и пароль в ссылке не поддерживаются");
+  return "";
  }
- return only?"":engines[p.engine]+encodeURIComponent(s);
+ return engines[p.engine]+encodeURIComponent(s);
 }
 function toast(text){
  const t=$("#toast");t.textContent=text;t.classList.add("show");
