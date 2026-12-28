@@ -34,7 +34,7 @@ static class Program
             if (link != null)
             {
                 if (!ExternalLinks.SendAsync(pipe, link).GetAwaiter().GetResult())
-                    MessageBox.Show("Не удалось передать ссылку. Закройте предыдущую версию Клевера и повторите переход.", "Клевер");
+                    MessageBox.Show("Клевер не подтвердил приём ссылки. Если браузер закрывается, дождитесь завершения и повторите переход.", "Клевер");
             }
             else if (!canWake) wake.Set();
             else MessageBox.Show("Закройте окно предыдущей версии Клевера и повторите запуск.", "Клевер");
@@ -52,10 +52,16 @@ static class Program
             // Create the handle on the UI thread before accepting requests.
             _ = browser.Handle;
             using var stop = new CancellationTokenSource();
-            var links = ExternalLinks.ListenAsync(pipe, url =>
+            var links = ExternalLinks.ListenAsync(pipe, async (url, token) =>
             {
                 if (browser.IsDisposed || !browser.IsHandleCreated) return false;
-                try { browser.BeginInvoke(() => browser.AcceptExternalUrl(url)); return true; }
+                try
+                {
+                    // ACK only after the UI actually accepted the link. A closing or
+                    // disposed browser must reject it so the caller can retry.
+                    return await browser.InvokeAsync<bool>(() =>
+                        !token.IsCancellationRequested && browser.AcceptExternalUrl(url), token).ConfigureAwait(false);
+                }
                 catch (InvalidOperationException) { return false; }
             }, stop.Token);
             var listener = ThreadPool.RegisterWaitForSingleObject(wake, (_, _) =>

@@ -16,7 +16,9 @@ static class ExternalLinks
             !Uri.TryCreate(value, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") ||
             u.Host.Length == 0 || u.UserInfo.Length != 0 || u.Host.Equals("ui.klever.invalid", StringComparison.OrdinalIgnoreCase))
             return null;
-        return u.AbsoluteUri;
+        // The channel transports the canonical URI, which may expand percent-encoded Unicode.
+        string normalized = u.AbsoluteUri;
+        return Encoding.UTF8.GetByteCount(normalized) <= MaxBytes ? normalized : null;
     }
 
     internal static string PipeName(string instance) =>
@@ -42,7 +44,7 @@ static class ExternalLinks
         catch (Exception e) when (e is IOException or OperationCanceledException or UnauthorizedAccessException) { return false; }
     }
 
-    internal static async Task ListenAsync(string name, Func<string, bool> receive, CancellationToken stop)
+    internal static async Task ListenAsync(string name, Func<string, CancellationToken, Task<bool>> receive, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
@@ -60,7 +62,8 @@ static class ExternalLinks
                 byte[] data = new byte[length];
                 await pipe.ReadExactlyAsync(data, limit.Token).ConfigureAwait(false);
                 var url = Parse(new UTF8Encoding(false, true).GetString(data));
-                await pipe.WriteAsync(new byte[] { url != null && receive(url) ? (byte)1 : (byte)0 }, limit.Token).ConfigureAwait(false);
+                bool accepted = url != null && await receive(url, limit.Token).ConfigureAwait(false);
+                await pipe.WriteAsync(new byte[] { accepted ? (byte)1 : (byte)0 }, limit.Token).ConfigureAwait(false);
                 await pipe.FlushAsync(limit.Token).ConfigureAwait(false);
             }
             catch (Exception e) when (e is IOException or OperationCanceledException or DecoderFallbackException)
